@@ -48,16 +48,92 @@
       when: "swarm_ufw_state.rc == 0 and 'Status: active' in swarm_ufw_state.stdout"
 
 # ---------------------------------------------------------------- init + join
+# Swarm listens on all addresses (Docker's default) and advertises swarm_addr. The first 0.4.0
+# release pinned the listen address to swarm_addr, so when a node's IP changed (DHCP, a new VM
+# network, a WSL restart) its manager couldn't start and the node was stuck in state "error".
 - name: Current swarm state
-  ansible.builtin.command: docker info --format '{% raw %}{{.Swarm.LocalNodeState}}{% endraw %}'
-  register: swarm_state
+  ansible.builtin.command:
+    argv: [docker, info, --format, "{% raw %}{{json .Swarm}}{% endraw %}"]
+  register: swarm_info_raw
   changed_when: false
 
-- name: Initialise the swarm on the first manager
-  ansible.builtin.command: >-
-    docker swarm init --advertise-addr {{ swarm_addr }} --listen-addr {{ swarm_addr }}:2377
+- name: Decide what this node needs
+  vars:
+    s: "{{ swarm_info_raw.stdout | from_json }}"
+    alone: "{{ groups['swarm_managers'] | length == 1 and swarm_auto_recover | bool }}"
+  ansible.builtin.set_fact:
+    swarm_info: "{{ s }}"
+    # init / join: not in a swarm yet.        none: a manager at the right address.
+    # readdress: the only manager, healthy, advertising an old address -> keep the swarm, new address.
+    # recreate: the only manager, stuck (error/pending) -> leave and start a new swarm; the rest of
+    #   the playbook redeploys the stack and labels, and Kafka's data and cluster id are kept.
+    # stop: anything else; the next task explains what to do.
+    swarm_action: >-
+      {%- if s.LocalNodeState == 'inactive' -%}
+        {{ 'init' if inventory_hostname == swarm_first else 'join' }}
+      {%- elif s.LocalNodeState == 'active' and s.ControlAvailable and s.NodeAddr == swarm_addr -%}
+        none
+      {%- elif s.LocalNodeState == 'active' and s.ControlAvailable and alone
+               and (s.Managers | default(0) | int) == 1 and (s.Nodes | default(0) | int) == 1 -%}
+        readdress
+      {%- elif s.LocalNodeState in ['error', 'pending'] and alone -%}
+        recreate
+      {%- else -%}
+        stop
+      {%- endif -%}
+
+- name: Stop if this node's swarm needs a person
+  ansible.builtin.fail:
+    msg: >-
+      This node's swarm can't be used as it is.
+      State: {{ swarm_info.LocalNodeState }}, manager: {{ swarm_info.ControlAvailable }},
+      swarm address: {{ swarm_info.NodeAddr | default('', true) or 'none' }}, this node's address now: {{ swarm_addr }}.
+      {{ ('Docker says: ' ~ (swarm_info.Error | regex_replace('\.$', '')) ~ '.') if swarm_info.Error | default('') else '' }}
+      {% if swarm_info.LocalNodeState == 'locked' %}
+      The swarm is autolocked: run docker swarm unlock, then re-run the playbook.
+      {% elif swarm_info.LocalNodeState == 'active' and not swarm_info.ControlAvailable %}
+      It is a worker, and this playbook needs every node to be a manager:
+      run docker node promote <this node> on a manager, or docker swarm leave on this node, then re-run.
+      {% elif groups['swarm_managers'] | length > 1 %}
+      Its address changed or it is stuck, in a cluster of {{ groups['swarm_managers'] | length }} managers.
+      Move it one node at a time so the others keep quorum:
+      on this node docker swarm leave --force; on {{ swarm_first if swarm_first != inventory_hostname
+      else 'another manager' }} docker node rm --force <its old node id>; then re-run the playbook to rejoin it.
+      {% else %}
+      To start this node's swarm over: docker swarm leave --force, then re-run the playbook
+      (the stack is redeployed; Kafka data under /srv/avian is kept). Or set swarm_auto_recover=true.
+      {% endif %}
+  when: swarm_action == 'stop'
+
+- name: Leave the stuck swarm (the only manager; the stack is redeployed below)
+  ansible.builtin.command: docker swarm leave --force
   changed_when: true
-  when: inventory_hostname == swarm_first and swarm_state.stdout != 'active'
+  when: swarm_action == 'recreate'
+
+- name: Initialise the swarm on the first manager
+  ansible.builtin.command:
+    argv: [docker, swarm, init, --advertise-addr, "{{ swarm_addr }}", --listen-addr, "0.0.0.0:2377"]
+  changed_when: true
+  when: swarm_action in ['init', 'recreate']
+
+- name: Move the swarm to this node's new address (keeps services, networks and labels)
+  ansible.builtin.command:
+    argv: [docker, swarm, init, --force-new-cluster, --advertise-addr, "{{ swarm_addr }}",
+           --listen-addr, "0.0.0.0:2377"]
+  changed_when: true
+  when: swarm_action == 'readdress'
+
+- name: Say what was repaired
+  ansible.builtin.debug:
+    msg: >-
+      {% if swarm_action == 'recreate' %}
+      The swarm was stuck ({{ swarm_info.Error | default('state ' ~ swarm_info.LocalNodeState, true) }}).
+      Started a new one at {{ swarm_addr }}; the stack is redeployed next.
+      {% else %}
+      The swarm advertised {{ swarm_info.NodeAddr }}, but this node's address is now {{ swarm_addr }}.
+      Moved it there, keeping its services, networks and labels.
+      {% endif %}
+  when: swarm_action in ['recreate', 'readdress']
 
 - name: Manager join token
   ansible.builtin.command: docker swarm join-token -q manager
@@ -67,12 +143,11 @@
   run_once: true
 
 - name: Join the other managers
-  ansible.builtin.command: >-
-    docker swarm join --token {{ swarm_token.stdout }}
-    --advertise-addr {{ swarm_addr }} --listen-addr {{ swarm_addr }}:2377
-    {{ hostvars[swarm_first].swarm_addr }}:2377
+  ansible.builtin.command:
+    argv: [docker, swarm, join, --token, "{{ swarm_token.stdout }}", --advertise-addr, "{{ swarm_addr }}",
+           --listen-addr, "0.0.0.0:2377", "{{ hostvars[swarm_first].swarm_addr }}:2377"]
   changed_when: true
-  when: inventory_hostname != swarm_first and swarm_state.stdout != 'active'
+  when: swarm_action == 'join'
 
 # ---------------------------------------------------------------- labels
 - name: This node's swarm id

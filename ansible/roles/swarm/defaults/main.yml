@@ -2,3 +2,7 @@
 # ---------------------------------------------------------------- Swarm
 # Opens 2377/tcp, 7946/tcp+udp, 4789/udp and the app port if firewalld or ufw is active.
 swarm_manage_firewall: true
+# If this inventory has a single manager and its swarm is stuck after an IP change, repair it:
+# move a healthy swarm to the new address, or leave a broken one and start over (the stack is
+# redeployed; Kafka data is kept). Never applies to multi-manager clusters: those stop and explain.
+swarm_auto_recover: true
