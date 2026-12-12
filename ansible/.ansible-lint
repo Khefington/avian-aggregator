@@ -1,0 +1,4 @@
+# Shared settings (avian_*, kafka_*, docker_*, swarm_*) are deliberately named by topic, not
+# by the role that holds their defaults, because several playbooks and roles read them.
+skip_list:
+  - var-naming[no-role-prefix]

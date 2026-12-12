@@ -1,0 +1,32 @@
+# Avian Aggregator aggregator (Kafka Streams). Every value can be overridden with environment variables.
+kafka:
+  bootstrapServers: ${KAFKA_BOOTSTRAP:-localhost:9092}
+  partitions: ${KAFKA_PARTITIONS:-12}
+  replicationFactor: ${KAFKA_REPLICATION_FACTOR:-3}
+  minInsyncReplicas: ${KAFKA_MIN_ISR:-2}
+  rawRetentionHours: ${KAFKA_RAW_RETENTION_HOURS:-168}
+  quotaProducerBytesPerSec: ${KAFKA_QUOTA_PRODUCER_BYTES_PER_SEC:-0}
+  quotaConsumerBytesPerSec: ${KAFKA_QUOTA_CONSUMER_BYTES_PER_SEC:-0}
+  schemaRegistryUrl: ${SCHEMA_REGISTRY_URL:-}
+
+applicationId: ${STREAMS_APPLICATION_ID:-avian-aggregator}
+stateDir: ${STREAMS_STATE_DIR:-/tmp/kafka-streams}
+standbyReplicas: ${STREAMS_STANDBY_REPLICAS:-1}
+streamThreads: ${STREAMS_THREADS:-1}
+commitIntervalMs: ${STREAMS_COMMIT_INTERVAL_MS:-500}
+
+server:
+  type: simple
+  applicationContextPath: /
+  rootPath: /api/
+  adminContextPath: /admin
+  connector:
+    type: http
+    port: ${HTTP_PORT:-8080}
+
+logging:
+  level: INFO
+  loggers:
+    org.apache.kafka: WARN
+    org.apache.kafka.streams.KafkaStreams: INFO
+    io.avian: INFO

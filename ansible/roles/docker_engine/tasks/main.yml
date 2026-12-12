@@ -1,0 +1,179 @@
+- name: Look for a snap-packaged Docker
+  ansible.builtin.stat:
+    path: /snap/bin/docker
+  register: docker_engine_snap
+
+- name: Refuse snap Docker (confined to $HOME; can't use /opt/avian or /srv/avian)
+  ansible.builtin.assert:
+    that: not docker_engine_snap.stat.exists
+    fail_msg: >-
+      {{ inventory_hostname }} has Docker installed as a snap. Run `sudo snap remove --purge docker`
+      on it, then re-run with docker_install_method=repo or packages.
+
+- name: Validate install method
+  ansible.builtin.assert:
+    that: docker_install_method in ['preinstalled', 'repo', 'packages']
+    fail_msg: "docker_install_method must be preinstalled, repo or packages"
+
+# ---------------------------------------------------------------- repo (Debian / Ubuntu)
+- name: Install Docker from apt repository
+  when: docker_install_method == 'repo' and ansible_os_family == 'Debian'
+  block:
+    - name: Prerequisites
+      ansible.builtin.apt:
+        name: [ca-certificates, curl]
+        update_cache: true
+
+    - name: Keyring directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Docker signing key
+      ansible.builtin.get_url:
+        url: "{{ docker_repo_url }}/gpg"
+        dest: /etc/apt/keyrings/docker.asc
+        mode: "0644"
+
+    - name: Docker apt source
+      ansible.builtin.apt_repository:
+        repo: >-
+          deb [arch={{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}
+          signed-by=/etc/apt/keyrings/docker.asc] {{ docker_repo_url }}
+          {{ ansible_distribution_release }} stable
+        filename: docker
+        state: present
+
+    - name: Docker packages, pinned to docker_version
+      ansible.builtin.apt:
+        name:
+          - "docker-ce=5:{{ docker_version }}-1~*"
+          - "docker-ce-cli=5:{{ docker_version }}-1~*"
+          - containerd.io
+          - docker-buildx-plugin
+        update_cache: true
+        allow_downgrade: true
+
+    - name: Hold Docker at docker_version (no surprise upgrades from apt upgrade)
+      ansible.builtin.dpkg_selections:
+        name: "{{ item }}"
+        selection: hold
+      loop: [docker-ce, docker-ce-cli]
+
+# ---------------------------------------------------------------- RHEL family: conflicts
+# RHEL ships podman/buildah/runc, which conflict with containerd.io. Removing them is explicit and
+# opt-out (docker_remove_conflicting: false) rather than a silent --allowerasing.
+- name: Remove packages that conflict with Docker CE (RHEL family)
+  ansible.builtin.dnf:
+    name: [podman, buildah, runc, podman-docker, containers-common]
+    state: absent
+  when:
+    - ansible_os_family == 'RedHat'
+    - docker_install_method != 'preinstalled'
+    - docker_remove_conflicting | bool
+
+# ---------------------------------------------------------------- repo (RHEL 8/9, Rocky, Alma)
+- name: Install Docker from dnf repository
+  when: docker_install_method == 'repo' and ansible_os_family == 'RedHat'
+  block:
+    - name: Docker dnf repository
+      # Major version, not $releasever: RHEL pinned to a minor release reports "8.10".
+      ansible.builtin.yum_repository:
+        name: docker-ce-stable
+        description: Docker CE Stable
+        baseurl: "{{ docker_rhel_repo_url }}/{{ ansible_distribution_major_version }}/$basearch/stable"
+        gpgkey: "{{ docker_rhel_repo_url }}/gpg"
+        gpgcheck: true
+
+    - name: Docker packages pinned to docker_version (container-selinux comes from AppStream)
+      ansible.builtin.dnf:
+        name:
+          - "docker-ce-3:{{ docker_version }}-1.el{{ ansible_distribution_major_version }}"
+          - "docker-ce-cli-1:{{ docker_version }}-1.el{{ ansible_distribution_major_version }}"
+          - containerd.io
+          - docker-buildx-plugin
+        state: present
+        allow_downgrade: true
+
+# ---------------------------------------------------------------- packages (offline files)
+- name: Install Docker from local package files
+  when: docker_install_method == 'packages'
+  block:
+    - name: Find package files on the control machine
+      ansible.builtin.set_fact:
+        docker_engine_pkg_files: >-
+          {{ query('ansible.builtin.fileglob', docker_packages_dir ~ '/' ~
+             ('*.deb' if ansible_os_family == 'Debian' else '*.rpm')) }}
+
+    - name: Require package files
+      ansible.builtin.assert:
+        that: docker_engine_pkg_files | length > 0
+        fail_msg: "No Docker packages found in {{ docker_packages_dir }} (see README, offline Docker)"
+
+    - name: Staging directory
+      ansible.builtin.file:
+        path: /tmp/avian-docker-pkgs
+        state: directory
+        mode: "0755"
+
+    - name: Copy packages
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "/tmp/avian-docker-pkgs/{{ item | basename }}"
+        mode: "0644"
+      loop: "{{ docker_engine_pkg_files }}"
+
+    - name: Install .deb packages
+      when: ansible_os_family == 'Debian'
+      ansible.builtin.apt:
+        deb: "/tmp/avian-docker-pkgs/{{ item | basename }}"
+      loop: "{{ docker_engine_pkg_files }}"
+
+    - name: Install .rpm packages
+      when: ansible_os_family == 'RedHat'
+      ansible.builtin.dnf:
+        name: "{{ docker_engine_pkg_files | map('basename') | map('regex_replace', '^', '/tmp/avian-docker-pkgs/') | list }}"
+        disable_gpg_check: true
+        state: present
+
+# ---------------------------------------------------------------- always
+# Docker 28 uses ipset for port publishing and needs the ip_set kernel module.
+- name: Load the ip_set kernel module now and at boot (Docker 28 port publishing)
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/docker-ip_set.conf
+    content: "ip_set\n"
+    mode: "0644"
+
+- name: Load ip_set
+  ansible.builtin.command: modprobe ip_set
+  register: docker_engine_ipset
+  changed_when: false
+  failed_when: false
+
+- name: Docker service running and enabled
+  ansible.builtin.systemd_service:
+    name: docker
+    state: started
+    enabled: true
+  when: docker_install_method != 'preinstalled'
+
+- name: Docker answers
+  ansible.builtin.command: docker version --format '{{ "{{" }}.Server.Version{{ "}}" }}'
+  register: docker_engine_version
+  changed_when: false
+
+- name: Report Docker version
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }}: Docker {{ docker_engine_version.stdout }}
+      {{ '' if docker_engine_version.stdout == docker_version
+         else '(expected ' ~ docker_version ~ ')' }}
+
+- name: Enforce docker_version on preinstalled engines
+  ansible.builtin.assert:
+    that: docker_engine_version.stdout == docker_version
+    fail_msg: >-
+      Docker {{ docker_engine_version.stdout }} is installed but {{ docker_version }} is required
+      (set docker_require_version=false to only warn).
+  when: docker_require_version | bool

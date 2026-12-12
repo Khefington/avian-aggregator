@@ -1,0 +1,36 @@
+# Removes the stack. Data stays unless you ask:
+#   ansible-playbook teardown.yml                    # stop and remove services
+#   ansible-playbook teardown.yml -e wipe_data=true  # also delete Kafka data and the inbox
+- name: Remove Avian Aggregator
+  hosts: swarm
+  gather_facts: false
+  roles:
+    - avian_common
+  vars:
+    wipe_data: false
+  tasks:
+    - name: Remove the stack  # noqa: run-once[task] (linear strategy)
+      ansible.builtin.command: "docker stack rm {{ avian_stack_name }}"
+      register: teardown_rm
+      changed_when: "'Removing' in teardown_rm.stdout"
+      run_once: true
+      delegate_to: "{{ groups['swarm_managers'][0] }}"
+
+    - name: Wait for containers to stop
+      ansible.builtin.command: "docker ps -q -f label=com.docker.stack.namespace={{ avian_stack_name }}"
+      register: teardown_left
+      until: teardown_left.stdout == ''
+      retries: 30
+      delay: 2
+      changed_when: false
+
+    - name: Delete Kafka data and the inbox
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ avian_data_root }}/kafka-1"
+        - "{{ avian_data_root }}/kafka-2"
+        - "{{ avian_data_root }}/kafka-3"
+        - "{{ avian_data_root }}/inbox"
+      when: wipe_data | bool

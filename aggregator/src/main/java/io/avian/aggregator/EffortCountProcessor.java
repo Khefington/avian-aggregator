@@ -1,0 +1,59 @@
+package io.avian.aggregator;
+
+import io.avian.common.model.AggEvent;
+import io.avian.common.model.Checklist;
+import io.avian.common.model.EffortCount;
+import io.avian.common.model.HistoryEvent;
+import io.avian.common.model.RawEvent;
+import java.util.concurrent.atomic.AtomicLong;
+import org.apache.kafka.streams.processor.api.Record;
+
+/**
+ * Sums observer effort (checklists, minutes) per H3 cell, with the same exactly-once, reset and
+ * history rules as sightings. Combined with sightings per cell, this gives "birds per hour of
+ * looking", which corrects for observers clustering near cities.
+ */
+final class EffortCountProcessor extends GenerationalCounter<EffortCount> {
+  static final String COUNTS_STORE = "effort-counts";
+  static final String RESET_STORE = "effort-reset-chain";
+  static final String PENDING_STORE = "effort-history-pending";
+  static final String AGG_SINK = "effort-agg-sink";
+  static final String HISTORY_SINK = "effort-history-sink";
+
+  static final AtomicLong COUNTED = new AtomicLong();
+
+  EffortCountProcessor() {
+    super(COUNTS_STORE, RESET_STORE, PENDING_STORE, AGG_SINK, HISTORY_SINK);
+  }
+
+  /** Effort is per cell, not per species, so a Clear never retains it. */
+  @Override
+  protected String speciesOf(RawEvent event) {
+    return null;
+  }
+
+  @Override
+  protected String speciesOf(String key, EffortCount value) {
+    return null;
+  }
+
+  @Override
+  protected EffortCount carry(String key, EffortCount value, long newGen, long timestamp) {
+    throw new IllegalStateException("effort is never retained");
+  }
+
+  @Override
+  protected void count(Record<String, RawEvent> record, RawEvent event, long gen, long bucketMs) {
+    Checklist c = event.checklist();
+    if (c == null) {
+      return;
+    }
+    String key = c.key();
+    EffortCount existing = counts.get(key);
+    EffortCount updated = existing == null ? EffortCount.first(c) : existing.plus(c);
+    counts.put(key, updated);
+    COUNTED.incrementAndGet();
+    forwardTotal(key, AggEvent.effort(updated), record.timestamp());
+    addHistory(HistoryEvent.effort(gen, bucketMs, c.cell(), 1, c.durationMinutes()));
+  }
+}

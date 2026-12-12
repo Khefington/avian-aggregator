@@ -1,0 +1,26 @@
+# Stands up Avian Aggregator from scratch on 3 nodes:
+#   ansible-playbook site.yml
+#
+# Uses only ansible.builtin modules, so a bare `ansible-core` install works offline.
+# Tags: docker (install Docker only), app (swarm + stack; needs the images).
+
+- name: Docker Engine on every node
+  hosts: swarm
+  gather_facts: true
+  tags: [docker]
+  roles:
+    - docker_engine
+
+- name: Swarm cluster and node labels
+  hosts: swarm
+  gather_facts: true
+  tags: [swarm, app]
+  roles:
+    - swarm
+
+- name: Avian Aggregator images, directories and stack
+  hosts: swarm
+  gather_facts: true
+  tags: [app]
+  roles:
+    - avian

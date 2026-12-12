@@ -1,0 +1,128 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "AggEvent",
+ "description": "avian.sightings.agg / avian.effort.agg / avian.tracks.agg (compacted; null value = cleared).",
+ "definitions": {
+  "CellCount": {
+   "type": "object",
+   "properties": {
+    "cell": {
+     "type": "string"
+    },
+    "species": {
+     "type": "string"
+    },
+    "sightings": {
+     "type": "integer"
+    },
+    "birds": {
+     "type": "integer"
+    },
+    "lastObservedAtMs": {
+     "type": "integer"
+    },
+    "sightingsSinceClear": {
+     "type": "integer"
+    },
+    "birdsSinceClear": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "cell",
+    "species",
+    "sightings",
+    "birds"
+   ],
+   "additionalProperties": true,
+   "title": "CellCount"
+  },
+  "EffortCount": {
+   "type": "object",
+   "properties": {
+    "cell": {
+     "type": "string"
+    },
+    "checklists": {
+     "type": "integer"
+    },
+    "minutes": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "cell",
+    "checklists",
+    "minutes"
+   ],
+   "additionalProperties": true,
+   "title": "EffortCount"
+  },
+  "Track": {
+   "type": "object",
+   "properties": {
+    "tagId": {
+     "type": "string"
+    },
+    "species": {
+     "type": "string"
+    },
+    "fixes": {
+     "type": "integer"
+    },
+    "points": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+     }
+    }
+   },
+   "required": [
+    "tagId",
+    "species",
+    "fixes",
+    "points"
+   ],
+   "additionalProperties": true,
+   "title": "Track"
+  }
+ },
+ "type": "object",
+ "additionalProperties": true,
+ "properties": {
+  "type": {
+   "enum": [
+    "COUNT",
+    "EFFORT",
+    "RESET",
+    "TRACK"
+   ]
+  },
+  "count": {
+   "$ref": "#/definitions/CellCount"
+  },
+  "effort": {
+   "$ref": "#/definitions/EffortCount"
+  },
+  "resetId": {
+   "type": "integer"
+  },
+  "partition": {
+   "type": "integer"
+  },
+  "clearedKeys": {
+   "type": "integer"
+  },
+  "track": {
+   "$ref": "#/definitions/Track"
+  }
+ },
+ "required": [
+  "type"
+ ]
+}

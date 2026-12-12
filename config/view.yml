@@ -1,0 +1,38 @@
+# Avian Aggregator view-api. Every value can be overridden with environment variables.
+kafka:
+  bootstrapServers: ${KAFKA_BOOTSTRAP:-localhost:9092}
+  partitions: ${KAFKA_PARTITIONS:-12}
+  replicationFactor: ${KAFKA_REPLICATION_FACTOR:-3}
+  minInsyncReplicas: ${KAFKA_MIN_ISR:-2}
+  rawRetentionHours: ${KAFKA_RAW_RETENTION_HOURS:-168}
+  quotaProducerBytesPerSec: ${KAFKA_QUOTA_PRODUCER_BYTES_PER_SEC:-0}
+  quotaConsumerBytesPerSec: ${KAFKA_QUOTA_CONSUMER_BYTES_PER_SEC:-0}
+  schemaRegistryUrl: ${SCHEMA_REGISTRY_URL:-}
+
+instanceId: ${INSTANCE_ID:-1}
+broadcastIntervalMs: ${BROADCAST_INTERVAL_MS:-500}
+heartbeatSeconds: 15
+historyRetentionHours: ${HISTORY_RETENTION_HOURS:-24}
+historyDir: ${HISTORY_DIR:-/tmp}
+historyMemoryLimit: ${HISTORY_MEMORY_LIMIT:-256MB}
+ingestUrl: ${INGEST_URL:-http://ingest:8080}
+
+server:
+  type: simple
+  applicationContextPath: /
+  rootPath: /api/
+  adminContextPath: /admin
+  connector:
+    type: http
+    port: ${HTTP_PORT:-8080}
+  # Compressing text/event-stream makes proxies and Jetty buffer it; keep gzip for everything else.
+  gzip:
+    enabled: true
+    excludedMimeTypes:
+      - text/event-stream
+
+logging:
+  level: INFO
+  loggers:
+    org.apache.kafka: WARN
+    io.avian: INFO

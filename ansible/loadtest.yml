@@ -1,0 +1,51 @@
+# Runs the acceptance tests on the ingest node, against the live stack:
+#   ansible-playbook loadtest.yml                         # all six scenarios (~12 min on 2 CPUs)
+#   ansible-playbook loadtest.yml -e scenario=clean -e count=100000
+#   ansible-playbook loadtest.yml -e scenario=autoreset -e autoreset_repeat=20
+- name: Avian Aggregator acceptance tests
+  hosts: swarm
+  gather_facts: true
+  roles:
+    - avian_common
+  vars:
+    scenario: all
+    count: 30000
+    deadline_s: 60
+    scenario_rate: 2000      # scenario-tool and autoreset: sightings/s (keep below what the box sustains)
+    autoreset_repeat: 4      # autoreset: extra runs with random Clear time and random kept species
+  tasks:
+    - name: Run loadtest.py
+      when: avian_ingest | default(false) | bool
+      ansible.builtin.command:
+        argv:
+          # The interpreter Ansible discovered; on RHEL 8 that's /usr/libexec/platform-python (3.6).
+          - "{{ ansible_facts.python.executable }}"
+          - "{{ avian_install_dir }}/tools/loadtest.py"
+          - "{{ scenario }}"
+          - --url
+          - "http://127.0.0.1:{{ avian_http_port }}"
+          - --inbox
+          - "{{ avian_data_root }}/inbox"
+          - --generator-inbox
+          - /data/inbox
+          - --generator
+          - "docker run --rm -u 10001 -v {{ avian_data_root }}/inbox:/data/inbox {{ avian_image }} loadgen"
+          - --kill-cmd
+          # A real crash: SIGKILL one aggregator container on this node; Swarm restarts it.
+          - "docker kill $(docker ps -q -f name={{ avian_stack_name }}_aggregator. | head -n1)"
+          - --count
+          - "{{ count }}"
+          - --timeout
+          - "{{ deadline_s }}"
+          - --scenario-rate
+          - "{{ scenario_rate }}"
+          - --autoreset-repeat
+          - "{{ autoreset_repeat }}"
+      register: result
+      changed_when: false
+      failed_when: result.rc != 0
+
+    - name: Results
+      when: avian_ingest | default(false) | bool
+      ansible.builtin.debug:
+        msg: "{{ result.stdout_lines }}"

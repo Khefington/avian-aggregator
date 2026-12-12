@@ -1,0 +1,180 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "RawEvent",
+ "description": "avian.sightings.raw / avian.effort.raw / avian.tracks.raw: one input record or a RESET marker.",
+ "definitions": {
+  "Sighting": {
+   "type": "object",
+   "properties": {
+    "sightingId": {
+     "type": "string"
+    },
+    "species": {
+     "type": "string"
+    },
+    "latitude": {
+     "type": "number",
+     "minimum": -90,
+     "maximum": 90
+    },
+    "longitude": {
+     "type": "number",
+     "minimum": -180,
+     "maximum": 180
+    },
+    "observedAtMs": {
+     "type": "integer"
+    },
+    "count": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "observerId": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "cell": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "species",
+    "latitude",
+    "longitude",
+    "count",
+    "cell"
+   ],
+   "additionalProperties": true,
+   "title": "Sighting"
+  },
+  "Checklist": {
+   "type": "object",
+   "properties": {
+    "checklistId": {
+     "type": "string"
+    },
+    "observerId": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "latitude": {
+     "type": "number"
+    },
+    "longitude": {
+     "type": "number"
+    },
+    "startedAtMs": {
+     "type": "integer"
+    },
+    "durationMinutes": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1440
+    },
+    "cell": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "durationMinutes",
+    "cell"
+   ],
+   "additionalProperties": true,
+   "title": "Checklist"
+  },
+  "ResetMarker": {
+   "type": "object",
+   "properties": {
+    "resetId": {
+     "type": "integer"
+    },
+    "requestedBy": {
+     "type": "string"
+    },
+    "partitionCount": {
+     "type": "integer"
+    },
+    "retainSpecies": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "resetId"
+   ],
+   "additionalProperties": true,
+   "title": "ResetMarker",
+   "description": "A Clear. retainSpecies: species it keeps."
+  },
+  "Fix": {
+   "type": "object",
+   "properties": {
+    "tagId": {
+     "type": "string"
+    },
+    "species": {
+     "type": "string"
+    },
+    "lat": {
+     "type": "number",
+     "minimum": -90,
+     "maximum": 90
+    },
+    "lon": {
+     "type": "number",
+     "minimum": -180,
+     "maximum": 180
+    },
+    "fixedAtMs": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "tagId",
+    "species",
+    "lat",
+    "lon",
+    "fixedAtMs"
+   ],
+   "additionalProperties": true,
+   "title": "Fix"
+  }
+ },
+ "type": "object",
+ "additionalProperties": true,
+ "properties": {
+  "type": {
+   "enum": [
+    "SIGHTING",
+    "CHECKLIST",
+    "RESET",
+    "FIX"
+   ]
+  },
+  "resetGen": {
+   "type": "integer"
+  },
+  "sighting": {
+   "$ref": "#/definitions/Sighting"
+  },
+  "checklist": {
+   "$ref": "#/definitions/Checklist"
+  },
+  "reset": {
+   "$ref": "#/definitions/ResetMarker"
+  },
+  "fix": {
+   "$ref": "#/definitions/Fix"
+  }
+ },
+ "required": [
+  "type",
+  "resetGen"
+ ]
+}

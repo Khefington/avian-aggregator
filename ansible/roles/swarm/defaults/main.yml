@@ -1,0 +1,4 @@
+# Defaults (lowest precedence). Override in inventory.ini, group_vars/all.yml or with -e.
+# ---------------------------------------------------------------- Swarm
+# Opens 2377/tcp, 7946/tcp+udp, 4789/udp and the app port if firewalld or ufw is active.
+swarm_manage_firewall: true

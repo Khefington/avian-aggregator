@@ -1,0 +1,21 @@
+# Defaults (lowest precedence). Override in inventory.ini, group_vars/all.yml or with -e.
+# ---------------------------------------------------------------- Docker Engine
+# preinstalled: only verify Docker works (most common in managed environments)
+# repo:         install from a package repository; point docker_repo_url at an internal mirror
+#               when offline
+# packages:     install .rpm/.deb files from offline/docker-packages/<el8|el9|ubuntu24> (see README)
+docker_install_method: preinstalled
+
+# Docker Engine version installed by the repo and packages methods. The 28.x line ended at 28.5.2
+# (security fixes stopped when 29 shipped); 28.5.1 is pinned because that's the target version.
+docker_version: "28.5.1"
+# preinstalled: fail (true) or only warn (false) when the running engine isn't docker_version.
+docker_require_version: false
+docker_repo_url: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"   # Debian/Ubuntu
+docker_rhel_repo_url: "https://download.docker.com/linux/rhel"                           # RHEL 8/9, Rocky, Alma
+# RHEL ships podman/buildah/runc, which conflict with containerd.io; remove them before installing.
+docker_remove_conflicting: true
+# packages method: offline/docker-packages/el8, el9 (RHEL family) or ubuntu24 etc. (Debian family)
+docker_packages_dir: >-
+  {{ playbook_dir }}/../offline/docker-packages/{{ 'el' if ansible_os_family == 'RedHat'
+  else (ansible_distribution | lower) }}{{ ansible_distribution_major_version }}

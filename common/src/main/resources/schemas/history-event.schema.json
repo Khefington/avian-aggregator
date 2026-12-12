@@ -1,0 +1,48 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "HistoryEvent",
+ "description": "avian.history: 10-second bucket totals, Clear markers and carried-over totals.",
+ "type": "object",
+ "additionalProperties": true,
+ "properties": {
+  "type": {
+   "enum": [
+    "SIGHTINGS",
+    "EFFORT",
+    "RESET",
+    "CARRY"
+   ]
+  },
+  "gen": {
+   "type": "integer"
+  },
+  "bucketMs": {
+   "type": "integer"
+  },
+  "cell": {
+   "type": "string"
+  },
+  "species": {
+   "type": "string"
+  },
+  "sightings": {
+   "type": "integer"
+  },
+  "birds": {
+   "type": "integer"
+  },
+  "checklists": {
+   "type": "integer"
+  },
+  "minutes": {
+   "type": "integer"
+  },
+  "atMs": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "type",
+  "gen"
+ ]
+}

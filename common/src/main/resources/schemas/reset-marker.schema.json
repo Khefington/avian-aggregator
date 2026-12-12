@@ -1,0 +1,27 @@
+{
+ "type": "object",
+ "properties": {
+  "resetId": {
+   "type": "integer"
+  },
+  "requestedBy": {
+   "type": "string"
+  },
+  "partitionCount": {
+   "type": "integer"
+  },
+  "retainSpecies": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  }
+ },
+ "required": [
+  "resetId"
+ ],
+ "additionalProperties": true,
+ "title": "ResetMarker",
+ "description": "avian.control: one record per Clear, key reset|<id>.",
+ "$schema": "http://json-schema.org/draft-07/schema#"
+}

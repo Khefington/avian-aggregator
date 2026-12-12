@@ -1,0 +1,12 @@
+# Your site settings. Everything has a default in roles/*/defaults/main.yml; set here only what you
+# change. Values here apply to every host and beat [group:vars] in the inventory, so keep
+# per-environment sizing (like the lab profile) in the inventory instead.
+
+# How Docker Engine gets onto the nodes: preinstalled | repo | packages (see README).
+# docker_install_method: packages
+# docker_rhel_repo_url: https://mirror.example.internal/docker-ce/linux/rhel
+
+# Unique per Kafka cluster: 22-char base64url of 16 random bytes. Generate one with:
+#   python3 -c "import base64,uuid;print(base64.urlsafe_b64encode(uuid.uuid4().bytes).decode()[:22])"
+# Changing it on an existing cluster makes the brokers refuse their old data.
+# kafka_cluster_id: "<generated id>"

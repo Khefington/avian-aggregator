@@ -1,0 +1,42 @@
+# Start over with a different partition count (or replication factor). DELETES ALL KAFKA DATA:
+# every count, the history and the tracks. The inbox and its processed/ files are kept.
+#
+#   ansible-playbook repartition.yml -e confirm_wipe=yes -e avian_partitions=24
+#
+# Why a wipe: Kafka hashes each key to a partition by the partition count. Changing it on live
+# topics would split existing counts across partitions, and Kafka Streams' local state and its
+# changelog topics are laid out per partition. A fresh cluster is the only correct move.
+- name: Repartition (wipe and redeploy)
+  hosts: swarm
+  gather_facts: true
+  pre_tasks:
+    - name: Refuse without explicit confirmation
+      ansible.builtin.assert:
+        that: confirm_wipe | default('no') == 'yes'
+        fail_msg: "This deletes all Kafka data. Re-run with -e confirm_wipe=yes"
+      run_once: true
+
+    - name: Remove the stack
+      ansible.builtin.command: "docker stack rm {{ avian_stack_name }}"
+      when: inventory_hostname == (groups['swarm'] | first)
+      changed_when: true
+      failed_when: false
+
+    - name: Wait until its containers are gone
+      ansible.builtin.shell: |
+        for i in $(seq 1 60); do
+          [ -z "$(docker ps -q --filter label=com.docker.stack.namespace={{ avian_stack_name }})" ] && exit 0
+          sleep 2
+        done
+        exit 1
+      changed_when: false
+
+    - name: Delete the broker data directories on this node
+      ansible.builtin.file:
+        path: "{{ avian_data_root }}/kafka-{{ item }}"
+        state: absent
+      loop: [1, 2, 3]
+
+  roles:
+    - swarm
+    - avian

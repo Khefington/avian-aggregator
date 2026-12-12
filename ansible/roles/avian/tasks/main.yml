@@ -1,0 +1,204 @@
+# Loads the images on every node, prepares data directories, and deploys the stack.
+
+- name: Install directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ avian_install_dir }}"
+    - "{{ avian_install_dir }}/images"
+    - "{{ avian_install_dir }}/tools"
+    - "{{ avian_data_root }}"
+
+# ---------------------------------------------------------------- data directories
+# The apache/kafka image runs as uid 1000; Avian Aggregator runs as uid 10001.
+# On SELinux hosts (RHEL default: enforcing) bind-mounted dirs get the container_file_t type, so
+# containers can write to them even when Docker's SELinux support is turned on. Swarm mounts
+# can't relabel with :z themselves.
+- name: Kafka data directory for each broker pinned to this node
+  ansible.builtin.file:
+    path: "{{ avian_data_root }}/kafka-{{ item }}"
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0750"
+    setype: "{{ 'container_file_t' if (ansible_selinux.status | default('disabled')) == 'enabled' else omit }}"
+  loop: "{{ avian_node_kafka_ids }}"
+
+- name: Inbox directories on the ingest node
+  ansible.builtin.file:
+    path: "{{ avian_data_root }}/inbox/{{ item }}"
+    state: directory
+    owner: "10001"
+    group: "10001"
+    mode: "0775"
+    setype: "{{ 'container_file_t' if (ansible_selinux.status | default('disabled')) == 'enabled' else omit }}"
+  loop: ["", "sightings", "checklists", "telemetry", "_expected"]
+  when: avian_ingest | default(false) | bool
+
+# ---------------------------------------------------------------- images
+# Images already on the node (built there, or loaded earlier) are used as-is. Only nodes missing
+# one need the tarballs from scripts/build-bundle.sh.
+- name: Images this deployment uses
+  ansible.builtin.set_fact:
+    avian_all_images: >-
+      {{ [avian_image, kafka_image]
+         + ([schema_registry_image] if avian_schema_registry_enabled | bool else [])
+         + ([kafka_ui_image] if avian_kafka_ui_enabled | bool else []) }}
+
+- name: Which images are already loaded
+  ansible.builtin.command: "docker image inspect --format ok {{ item }}"
+  loop: "{{ avian_all_images }}"
+  register: avian_images_present
+  changed_when: false
+  failed_when: false
+
+- name: Copy and load images when missing
+  when: avian_images_present.results | selectattr('rc', 'ne', 0) | list | length > 0
+  block:
+    - name: Find image tarballs on the control machine
+      ansible.builtin.set_fact:
+        avian_image_files: "{{ query('ansible.builtin.fileglob', avian_images_dir ~ '/*.tar.gz') }}"
+
+    - name: Require image tarballs
+      ansible.builtin.assert:
+        that: avian_image_files | length > 0
+        fail_msg: >-
+          One of {{ avian_all_images | join(', ') }} is missing on {{ inventory_hostname }} and no
+          *.tar.gz is in {{ avian_images_dir }}. Build them (scripts/lab.sh up does it) or run
+          scripts/build-bundle.sh on a connected machine.
+
+    - name: Copy image tarballs
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ avian_install_dir }}/images/{{ item | basename }}"
+        mode: "0644"
+      loop: "{{ avian_image_files }}"
+
+    - name: Load image tarballs
+      ansible.builtin.shell: |
+        set -o pipefail
+        gunzip -c {{ avian_install_dir }}/images/{{ item | basename }} | docker load
+      args:
+        executable: /bin/bash
+      loop: "{{ avian_image_files }}"
+      changed_when: true
+
+- name: Verify every image is present
+  ansible.builtin.command: "docker image inspect --format ok {{ item }}"
+  loop: "{{ avian_all_images }}"
+  changed_when: false
+
+# ---------------------------------------------------------------- stack (first manager)
+- name: Stack file and environment
+  when: inventory_hostname == swarm_first
+  block:
+    - name: Stack file
+      # copy, not template: the file contains Swarm's own {{.Task.Slot}} placeholders.
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../deploy/swarm/stack.yml"
+        dest: "{{ avian_install_dir }}/stack.yml"
+        mode: "0644"
+
+    - name: Environment file used by deploy and by operators
+      ansible.builtin.template:
+        src: avian.env.j2
+        dest: "{{ avian_install_dir }}/avian.env"
+        mode: "0644"
+
+    - name: Resources, broker settings and optional services (merged over stack.yml)
+      ansible.builtin.template:
+        src: stack.extra.yml.j2
+        dest: "{{ avian_install_dir }}/stack.extra.yml"
+        mode: "0644"
+
+    - name: Check the merged stack before deploying
+      ansible.builtin.shell: |
+        set -a
+        . {{ avian_install_dir }}/avian.env
+        set +a
+        docker stack config -c {{ avian_install_dir }}/stack.yml \
+          -c {{ avian_install_dir }}/stack.extra.yml > {{ avian_install_dir }}/stack.merged.yml
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Deploy the stack
+      ansible.builtin.shell: |
+        set -a
+        . {{ avian_install_dir }}/avian.env
+        set +a
+        docker stack deploy --detach=true --resolve-image never --prune \
+          -c {{ avian_install_dir }}/stack.yml -c {{ avian_install_dir }}/stack.extra.yml \
+          {{ avian_stack_name }}
+      args:
+        executable: /bin/bash
+      register: avian_deploy_out
+      changed_when: "'Creating' in avian_deploy_out.stdout or 'Updating' in avian_deploy_out.stdout"
+
+# ---------------------------------------------------------------- test tools (ingest node)
+- name: Test tools on the ingest node
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../tools/loadtest.py"
+    dest: "{{ avian_install_dir }}/tools/loadtest.py"
+    mode: "0755"
+  when: avian_ingest | default(false) | bool
+
+# ---------------------------------------------------------------- wait until usable
+- name: Wait for the view API to be caught up and the brokers reachable
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ avian_http_port }}/api/stats"
+    return_content: true
+  register: avian_stats
+  until: avian_stats.status == 200 and avian_stats.json.caughtUp
+  retries: 60
+  delay: 5
+  when: inventory_hostname == swarm_first and avian_wait_ready | bool
+
+- name: What Swarm applied (read back from the running services)
+  ansible.builtin.shell: |
+    set -o pipefail
+    fmt='{{ "{{" }}.Spec.Name{{ "}}" }}'
+    fmt="$fmt | limits: {{ "{{" }}with .Spec.TaskTemplate.Resources.Limits{{ "}}" }}"
+    fmt="${fmt}mem={{ "{{" }}.MemoryBytes{{ "}}" }} cpu(nano)={{ "{{" }}.NanoCPUs{{ "}}" }}"
+    fmt="${fmt}{{ "{{" }}else{{ "}}" }}none{{ "{{" }}end{{ "}}" }}"
+    fmt="$fmt | reservations: {{ "{{" }}with .Spec.TaskTemplate.Resources.Reservations{{ "}}" }}"
+    fmt="${fmt}mem={{ "{{" }}.MemoryBytes{{ "}}" }} cpu(nano)={{ "{{" }}.NanoCPUs{{ "}}" }}"
+    fmt="${fmt}{{ "{{" }}else{{ "}}" }}none{{ "{{" }}end{{ "}}" }}"
+    docker stack services {{ avian_stack_name }} --format '{{ "{{" }}.Name{{ "}}" }}' | sort |
+      while read -r s; do docker service inspect "$s" --format "$fmt"; done
+  args:
+    executable: /bin/bash
+  register: avian_applied
+  changed_when: false
+  when: inventory_hostname == swarm_first
+
+- name: Applied configuration
+  ansible.builtin.debug:
+    msg:
+      - >-
+        partitions={{ avian_partitions }} replication={{ avian_replication_factor }}
+        min.isr={{ avian_min_insync_replicas }} raw retention={{ avian_raw_retention_hours }}h
+      - >-
+        quotas (bytes/s per client per broker, 0=unlimited):
+        produce={{ avian_quota_producer_bytes_per_sec }} fetch={{ avian_quota_consumer_bytes_per_sec }}
+      - >-
+        broker I/O: io.threads={{ kafka_num_io_threads }}
+        network.threads={{ kafka_num_network_threads }}
+        replica.fetchers={{ kafka_num_replica_fetchers }}
+        cleaner.io={{ kafka_log_cleaner_io_bytes_per_sec or 'default' }}
+        replication.throttle={{ kafka_replication_throttle_bytes_per_sec or 'off' }}
+      - "extra broker settings: {{ kafka_broker_extra_config | to_json }}"
+      - >-
+        schema registry: {{ 'on' if avian_schema_registry_enabled | bool else 'off' }},
+        kafka web console: {{ ('on, port ' ~ avian_kafka_ui_port) if avian_kafka_ui_enabled | bool else 'off' }}
+      - "{{ avian_applied.stdout_lines }}"
+  when: inventory_hostname == swarm_first
+
+- name: Ready
+  ansible.builtin.debug:
+    msg: >-
+      Avian Aggregator is up: http://{{ hostvars[swarm_first].swarm_addr }}:{{ avian_http_port }}/
+      ({{ avian_stats.json.totals.sightings }} sightings so far)
+  when: inventory_hostname == swarm_first and avian_wait_ready | bool

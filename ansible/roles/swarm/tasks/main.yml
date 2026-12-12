@@ -1,0 +1,110 @@
+# Forms a 3-manager Swarm (idempotent) and applies the placement labels the stack uses.
+
+- name: Pick the first manager and this node's advertise address
+  ansible.builtin.set_fact:
+    swarm_first: "{{ groups['swarm_managers'][0] }}"
+    # Explicit setting, else the default-route IPv4, else the first IPv4 (hosts without a default route).
+    swarm_addr: >-
+      {{ swarm_advertise_addr | default((ansible_default_ipv4 | default({})).address
+         | default((ansible_all_ipv4_addresses | default(['127.0.0.1']) + ['127.0.0.1']) | first)) }}
+    # avian_kafka_id=2 (one broker) or avian_kafka_ids=[1,2,3] (single-node lab)
+    avian_node_kafka_ids: >- # noqa: var-naming[no-role-prefix] shared with the avian role
+      {{ avian_kafka_ids | default([avian_kafka_id] if avian_kafka_id is defined else [])
+         | map('string') | list }}
+
+# ---------------------------------------------------------------- firewall
+- name: Open Swarm and app ports (firewalld)
+  when: swarm_manage_firewall
+  block:
+    - name: Is firewalld running
+      ansible.builtin.command: firewall-cmd --state
+      register: swarm_firewalld_state
+      changed_when: false
+      failed_when: false
+
+    - name: Add ports to firewalld
+      ansible.builtin.command: "firewall-cmd --permanent --add-port={{ item }}"
+      loop: ["2377/tcp", "7946/tcp", "7946/udp", "4789/udp", "{{ avian_http_port }}/tcp"]
+      register: swarm_fw_add
+      changed_when: "'ALREADY_ENABLED' not in swarm_fw_add.stderr"
+      when: swarm_firewalld_state.rc == 0
+
+    - name: Reload firewalld
+      ansible.builtin.command: firewall-cmd --reload
+      changed_when: true
+      when: swarm_firewalld_state.rc == 0 and swarm_fw_add is changed
+
+    - name: Is ufw active
+      ansible.builtin.command: ufw status
+      register: swarm_ufw_state
+      changed_when: false
+      failed_when: false
+
+    - name: Allow ports in ufw
+      ansible.builtin.command: "ufw allow {{ item }}"
+      loop: ["2377/tcp", "7946/tcp", "7946/udp", "4789/udp", "{{ avian_http_port }}/tcp"]
+      register: swarm_ufw_add
+      changed_when: "'Skipping' not in swarm_ufw_add.stdout"
+      when: "swarm_ufw_state.rc == 0 and 'Status: active' in swarm_ufw_state.stdout"
+
+# ---------------------------------------------------------------- init + join
+- name: Current swarm state
+  ansible.builtin.command: docker info --format '{% raw %}{{.Swarm.LocalNodeState}}{% endraw %}'
+  register: swarm_state
+  changed_when: false
+
+- name: Initialise the swarm on the first manager
+  ansible.builtin.command: >-
+    docker swarm init --advertise-addr {{ swarm_addr }} --listen-addr {{ swarm_addr }}:2377
+  changed_when: true
+  when: inventory_hostname == swarm_first and swarm_state.stdout != 'active'
+
+- name: Manager join token
+  ansible.builtin.command: docker swarm join-token -q manager
+  register: swarm_token
+  changed_when: false
+  delegate_to: "{{ swarm_first }}"
+  run_once: true
+
+- name: Join the other managers
+  ansible.builtin.command: >-
+    docker swarm join --token {{ swarm_token.stdout }}
+    --advertise-addr {{ swarm_addr }} --listen-addr {{ swarm_addr }}:2377
+    {{ hostvars[swarm_first].swarm_addr }}:2377
+  changed_when: true
+  when: inventory_hostname != swarm_first and swarm_state.stdout != 'active'
+
+# ---------------------------------------------------------------- labels
+- name: This node's swarm id
+  ansible.builtin.command: docker info --format '{% raw %}{{.Swarm.NodeID}}{% endraw %}'
+  register: swarm_node_id
+  changed_when: false
+
+- name: Wanted labels for this node
+  ansible.builtin.set_fact:
+    swarm_labels: >-
+      {{ (avian_node_kafka_ids | map('regex_replace', '^', 'avian.kafka-') | list)
+         + (['avian.ingest'] if (avian_ingest | default(false) | bool) else []) }}
+
+- name: Existing labels
+  ansible.builtin.command: >-
+    docker node inspect {{ swarm_node_id.stdout }} --format '{% raw %}{{json .Spec.Labels}}{% endraw %}'
+  register: swarm_existing_labels
+  changed_when: false
+  delegate_to: "{{ swarm_first }}"
+
+- name: Apply labels (from the first manager)
+  ansible.builtin.command: >-
+    docker node update --label-add {{ item }}=true {{ swarm_node_id.stdout }}
+  loop: "{{ swarm_labels }}"
+  changed_when: true
+  when: (swarm_existing_labels.stdout | from_json | default({}, true)).get(item) != 'true'
+  delegate_to: "{{ swarm_first }}"
+
+- name: Exactly one ingest node and brokers 1-3 each placed once
+  ansible.builtin.assert:
+    that:
+      - groups['swarm'] | map('extract', hostvars, 'avian_ingest') | select('defined') | map('bool') | select | list | length == 1
+      - groups['swarm'] | map('extract', hostvars, 'avian_node_kafka_ids') | flatten | map('int') | sort | list == [1, 2, 3]
+    fail_msg: "Inventory must set avian_ingest=true on one node and place brokers 1, 2, 3 once each"
+  run_once: true

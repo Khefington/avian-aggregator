@@ -1,0 +1,48 @@
+# Avian Aggregator ingest. Every value can be overridden with environment variables.
+kafka:
+  bootstrapServers: ${KAFKA_BOOTSTRAP:-localhost:9092}
+  partitions: ${KAFKA_PARTITIONS:-12}
+  replicationFactor: ${KAFKA_REPLICATION_FACTOR:-3}
+  minInsyncReplicas: ${KAFKA_MIN_ISR:-2}
+  rawRetentionHours: ${KAFKA_RAW_RETENTION_HOURS:-168}
+  quotaProducerBytesPerSec: ${KAFKA_QUOTA_PRODUCER_BYTES_PER_SEC:-0}
+  quotaConsumerBytesPerSec: ${KAFKA_QUOTA_CONSUMER_BYTES_PER_SEC:-0}
+  schemaRegistryUrl: ${SCHEMA_REGISTRY_URL:-}
+
+inboxRoot: ${INBOX_ROOT:-/data/inbox}
+instanceId: ${INSTANCE_ID:-1}
+h3Resolution: ${H3_RESOLUTION:-4}
+chunkSize: ${INGEST_CHUNK_SIZE:-5000}
+pollIntervalMs: ${INGEST_POLL_MS:-500}
+
+sources:
+  # Checklists first: effort is then never behind the sightings it explains.
+  - subdirectory: checklists
+    format: CHECKLISTS_CSV
+    fileSuffix: .csv
+    minFileAgeMs: ${INGEST_MIN_FILE_AGE_MS:-1000}
+  - subdirectory: sightings
+    format: SIGHTINGS_CSV
+    fileSuffix: .csv
+    minFileAgeMs: ${INGEST_MIN_FILE_AGE_MS:-1000}
+  # GPS fixes from tagged birds (Movebank-style): tag_id,species,latitude,longitude,timestamp
+  - subdirectory: telemetry
+    format: TELEMETRY_CSV
+    fileSuffix: .csv
+    minFileAgeMs: ${INGEST_MIN_FILE_AGE_MS:-1000}
+  # Another source is one more entry here plus a SourceHandler for its format.
+
+server:
+  type: simple
+  applicationContextPath: /
+  rootPath: /api/
+  adminContextPath: /admin
+  connector:
+    type: http
+    port: ${HTTP_PORT:-8080}
+
+logging:
+  level: INFO
+  loggers:
+    org.apache.kafka: WARN
+    io.avian: INFO

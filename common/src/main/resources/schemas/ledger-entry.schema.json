@@ -1,0 +1,44 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "LedgerEntry",
+ "description": "avian.ingest.ledger: per-file ingest progress, committed with the records.",
+ "type": "object",
+ "additionalProperties": true,
+ "properties": {
+  "claimId": {
+   "type": "string"
+  },
+  "source": {
+   "type": "string"
+  },
+  "fileName": {
+   "type": "string"
+  },
+  "resetGen": {
+   "type": "integer"
+  },
+  "linesCommitted": {
+   "type": "integer"
+  },
+  "accepted": {
+   "type": "integer"
+  },
+  "rejected": {
+   "type": "integer"
+  },
+  "complete": {
+   "type": "boolean"
+  },
+  "instanceId": {
+   "type": "string"
+  },
+  "updatedAtMs": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "claimId",
+  "linesCommitted",
+  "complete"
+ ]
+}
