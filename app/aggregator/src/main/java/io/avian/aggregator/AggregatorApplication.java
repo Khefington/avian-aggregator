@@ -1,11 +1,13 @@
 package io.avian.aggregator;
 
 import com.codahale.metrics.health.HealthCheck;
+import io.avian.common.metrics.ResourceReporter;
 import io.dropwizard.configuration.EnvironmentVariableSubstitutor;
 import io.dropwizard.configuration.SubstitutingSourceProvider;
 import io.dropwizard.core.Application;
 import io.dropwizard.core.setup.Bootstrap;
 import io.dropwizard.core.setup.Environment;
+import io.dropwizard.lifecycle.Managed;
 import org.apache.kafka.streams.KafkaStreams;
 
 /** Aggregator service: a Kafka Streams app wrapped in Dropwizard for health, metrics and status. */
@@ -30,6 +32,18 @@ public class AggregatorApplication extends Application<AggregatorConfiguration> 
   public void run(AggregatorConfiguration cfg, Environment env) {
     StreamsService service = new StreamsService(cfg);
     env.lifecycle().manage(service);
+    ResourceReporter reporter = new ResourceReporter(cfg.getKafka(), "aggregator", System.getenv("INSTANCE_ID"));
+    env.lifecycle().manage(new Managed() { // after the services above have created the topics
+      @Override
+      public void start() {
+        reporter.start();
+      }
+
+      @Override
+      public void stop() {
+        reporter.close();
+      }
+    });
 
     env.healthChecks().register("streams", new HealthCheck() {
       @Override
