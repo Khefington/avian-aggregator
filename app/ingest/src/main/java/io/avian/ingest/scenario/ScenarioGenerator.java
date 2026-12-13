@@ -1,32 +1,53 @@
 package io.avian.ingest.scenario;
 
+import io.avian.common.model.RoutePlan;
+import io.avian.common.model.Zone;
 import io.avian.common.sim.ChecklistRow;
 import io.avian.common.sim.FixRow;
 import io.avian.common.sim.ScenarioModel;
 import io.avian.common.sim.SightingRow;
 import io.avian.common.sim.TagModel;
+import io.avian.common.sim.ZoneModel;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 
 /**
- * One run's data: checklists with their sightings, and GPS fixes. Sightings are handed out in the
+ * One run's data: checklists with their sightings, GPS fixes, migration routes and zones. Sightings are handed out in the
  * order their checklists were generated, so a batch boundary can fall inside a checklist.
  */
 final class ScenarioGenerator {
   private final ScenarioModel model;
   private final TagModel tagModel;
+  private final ZoneModel zoneModel;
   private final Deque<SightingRow> queued = new ArrayDeque<>();
   private String queuedChecklistId;
 
-  ScenarioGenerator(long seed, int tagCount) {
+  /** @param legMs a migration leg's length (the run's duration), or null for random legs */
+  ScenarioGenerator(long seed, int tagCount, Long legMs) {
     this.model = new ScenarioModel(seed);
-    this.tagModel = new TagModel(seed, tagCount);
+    this.tagModel = new TagModel(seed, tagCount, legMs);
+    this.zoneModel = new ZoneModel(seed);
   }
 
-  /** The next {@code n} sightings (plus any checklists started for them) and {@code nFixes} fixes. */
+  /** After a Clear: every bird's current route and the flyways again (the rest restart later). */
+  ScenarioBatch republish(long now) {
+    return ScenarioBatch.of(tagModel.currentPlans(), zoneModel.restart(now));
+  }
+
+  /** A zone outside the schedule, for the auto-reset's must-not-survive data. */
+  Zone extraZone(long now) {
+    return zoneModel.extra(now);
+  }
+
+  /**
+   * The next {@code n} sightings (plus any checklists started for them), {@code nFixes} fixes, and
+   * the routes and zones due by {@code now}.
+   */
   ScenarioBatch generate(int n, int nFixes, long now) {
+    List<RoutePlan> routes = tagModel.advance(now);
+    List<Zone> zones = zoneModel.due(now);
     List<FixRow> fixes = new ArrayList<>(nFixes);
     for (int i = 0; i < nFixes; i++) {
       fixes.add(tagModel.nextFix(now));
@@ -45,6 +66,6 @@ final class ScenarioGenerator {
       sightings.add(queued.poll());
       sightingChecklist.add(queuedChecklistId);
     }
-    return new ScenarioBatch(sightings, sightingChecklist, checklists, fixes);
+    return new ScenarioBatch(sightings, sightingChecklist, checklists, fixes, routes, zones);
   }
 }

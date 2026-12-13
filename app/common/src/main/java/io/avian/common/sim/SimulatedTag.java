@@ -1,10 +1,12 @@
 package io.avian.common.sim;
 
+import io.avian.common.model.RoutePlan;
+
+/** One tagged bird's fixed identity and its current leg. */
 final class SimulatedTag {
   String id;
   String species;
-  FlywayRoute route;
-  double offsetKm;   // fixed distance from the center line
-  double phase;      // where in its loop the tag is at time 0
-  double periodMs;   // one full loop: north end -> south end -> north end
+  FlywayRoute flyway;
+  boolean northbound; // direction of the current (or first) leg
+  RoutePlan plan;     // null until the first leg starts
 }

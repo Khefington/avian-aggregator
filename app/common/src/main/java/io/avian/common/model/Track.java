@@ -30,11 +30,18 @@ public record Track(String tagId, String species, long fixes, List<double[]> poi
     return new Track(plan.tagId(), plan.species(), 0, List.of(), plan);
   }
 
-  /** Adds a fix in time order (late fixes are inserted, not appended), thinning old points. */
+  /**
+   * Adds a fix in time order (late fixes are inserted, not appended), thinning old points. A fix
+   * from before the current route's start is counted but not drawn: the line belongs to this leg,
+   * whatever order the route and a late fix of the previous leg arrive in.
+   */
   public Track plus(Fix f) {
+    double[] p = point(f);
+    if (plan != null && p[2] < plan.startMs()) {
+      return new Track(tagId, species, fixes + 1, points, plan);
+    }
     List<double[]> next = new ArrayList<>(points.size() + 1);
     next.addAll(points);
-    double[] p = point(f);
     int i = next.size();
     while (i > 0 && next.get(i - 1)[2] > p[2]) {
       i--;

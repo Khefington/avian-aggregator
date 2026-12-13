@@ -2,9 +2,14 @@ package io.avian.common.sim;
 
 import io.avian.common.geo.H3Cells;
 import io.avian.common.model.AggKey;
+import io.avian.common.model.RoutePlan;
+import io.avian.common.model.Zone;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * The test oracle: what the map must show, computed straight from generated rows, without Kafka.
@@ -14,9 +19,8 @@ public final class ExpectedCounts {
   private final H3Cells cells;
   private final Map<String, long[]> sightings = new TreeMap<>(); // key -> {sightings, birds}
   private final Map<String, long[]> effort = new TreeMap<>();    // cell -> {checklists, minutes}
-  private final Map<String, long[]> tracks = new TreeMap<>();    // tag -> {fixes, lastFixedAtMs}
-  private final Map<String, String> trackSpecies = new TreeMap<>();
-  private long totalFixes;
+  private final ExpectedTracks tracks = new ExpectedTracks();
+  private final Set<String> zones = new TreeSet<>();
   private long totalSightings;
   private long totalBirds;
   private long totalChecklists;
@@ -48,17 +52,15 @@ public final class ExpectedCounts {
    * Adds another oracle's sightings for the listed species only (no effort): what a Clear that
    * retained those species carries over.
    */
-  public void addSightingsOf(ExpectedCounts other, java.util.Set<String> species) {
+  public void addSightingsOf(ExpectedCounts other, Set<String> species) {
     Map<String, long[]> copy;
     synchronized (other) {
       copy = new TreeMap<>();
       other.sightings.forEach((k, v) -> copy.put(k, v.clone()));
     }
-    Map<String, long[]> trackCopy = new TreeMap<>();
-    Map<String, String> trackSp = new TreeMap<>();
+    ExpectedTracks otherTracks;
     synchronized (other) {
-      other.tracks.forEach((k, v) -> trackCopy.put(k, v.clone()));
-      trackSp.putAll(other.trackSpecies);
+      otherTracks = other.tracks.copy();
     }
     synchronized (this) {
       copy.forEach((k, v) -> {
@@ -70,13 +72,7 @@ public final class ExpectedCounts {
           totalBirds += v[1];
         }
       });
-      trackCopy.forEach((tag, v) -> {
-        if (species.contains(trackSp.get(tag))) {
-          mergeTrack(tracks, tag, v);
-          trackSpecies.put(tag, trackSp.get(tag));
-          totalFixes += v[0];
-        }
-      });
+      tracks.addKept(otherTracks, species); // zones are never kept
     }
   }
 
@@ -95,9 +91,8 @@ public final class ExpectedCounts {
           e[0] += v[0];
           e[1] += v[1];
         });
-        p.tracks.forEach((tag, v) -> mergeTrack(out.tracks, tag, v));
-        out.trackSpecies.putAll(p.trackSpecies);
-        out.totalFixes += p.totalFixes;
+        out.tracks.addAll(p.tracks);
+        out.zones.addAll(p.zones);
         out.totalSightings += p.totalSightings;
         out.totalBirds += p.totalBirds;
         out.totalChecklists += p.totalChecklists;
@@ -108,21 +103,19 @@ public final class ExpectedCounts {
   }
 
   public synchronized void addFix(FixRow f) {
-    long[] t = tracks.computeIfAbsent(f.tagId(), k -> new long[] {0, Long.MIN_VALUE});
-    t[0]++;
-    t[1] = Math.max(t[1], f.fixedAtMs());
-    trackSpecies.put(f.tagId(), f.normalizedSpecies());
-    totalFixes++;
+    tracks.addFix(f);
+  }
+
+  public synchronized void addRoute(RoutePlan p) {
+    tracks.addRoute(p);
+  }
+
+  public synchronized void addZone(Zone z) {
+    zones.add(z.zoneId());
   }
 
   public synchronized long fixes() {
-    return totalFixes;
-  }
-
-  private static void mergeTrack(Map<String, long[]> into, String tag, long[] v) {
-    long[] t = into.computeIfAbsent(tag, k -> new long[] {0, Long.MIN_VALUE});
-    t[0] += v[0];
-    t[1] = Math.max(t[1], v[1]);
+    return tracks.fixes();
   }
 
   public synchronized long sightings() {
@@ -141,7 +134,7 @@ public final class ExpectedCounts {
     return totalMinutes;
   }
 
-  /** JSON-ready document: totals, per (cell|species) counts and per-cell effort. */
+  /** JSON-ready document: totals, per (cell|species) counts, per-cell effort, tags and zones. */
   public synchronized Map<String, Object> toDocument() {
     Map<String, Object> cellsJson = new LinkedHashMap<>();
     sightings.forEach((k, v) -> cellsJson.put(k, Map.of("sightings", v[0], "birds", v[1])));
@@ -150,13 +143,11 @@ public final class ExpectedCounts {
     Map<String, Object> doc = new LinkedHashMap<>();
     doc.put("totals", Map.of("sightings", totalSightings, "birds", totalBirds,
         "keys", sightings.size(), "checklists", totalChecklists, "minutes", totalMinutes,
-        "fixes", totalFixes, "tags", tracks.size()));
-    Map<String, Object> tracksJson = new LinkedHashMap<>();
-    tracks.forEach((k, v) -> tracksJson.put(k, Map.of("fixes", v[0], "lastFixedAtMs", v[1],
-        "species", trackSpecies.get(k))));
+        "fixes", tracks.fixes(), "tags", tracks.tags(), "zones", zones.size()));
     doc.put("cells", cellsJson);
     doc.put("effort", effortJson);
-    doc.put("tracks", tracksJson);
+    doc.put("tracks", tracks.toDocument());
+    doc.put("zones", List.copyOf(zones));
     return doc;
   }
 }

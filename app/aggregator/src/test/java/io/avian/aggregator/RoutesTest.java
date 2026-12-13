@@ -34,6 +34,17 @@ class RoutesTest extends TopologyTestBase {
   }
 
   @Test
+  void aLateFixFromThePreviousLegCountsButIsNotDrawn() {
+    route("T1", "Mallard", 30_000, 50_000, 0); // the new leg's route arrives first
+    fix("T1", "Mallard", 35, 29_000, 0);        // then a fix of the previous leg
+    fix("T1", "Mallard", 36, 31_000, 0);
+    var t = materialize(tracksAgg).get("T1").track();
+    assertThat(t.fixes()).isEqualTo(2);
+    assertThat(t.points()).hasSize(1);
+    assertThat(t.points().get(0)[2]).isEqualTo(31_000.0);
+  }
+
+  @Test
   void theSameRoutePublishedAgainKeepsTheLine() {
     route("T1", "Mallard", 1000, 30_000, 0);
     fix("T1", "Mallard", 31, 2000, 0);

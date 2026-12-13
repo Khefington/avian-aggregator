@@ -32,8 +32,9 @@ record RunSettings(ScenarioMode mode, int rate, Integer durationSeconds, long se
     if (strag < 0 || strag > 100_000) {
       throw new IllegalArgumentException("stragglers must be 0..100000");
     }
-    int fixRate = req.fixesPerSecond() == null ? 20 : req.fixesPerSecond();
-    int tagCount = req.tags() == null ? 200 : req.tags();
+    // Few birds, about one fix a second each: lines a viewer can follow across the continent.
+    int fixRate = req.fixesPerSecond() == null ? 24 : req.fixesPerSecond();
+    int tagCount = req.tags() == null ? 24 : req.tags();
     if (fixRate < 0 || fixRate > 5_000 || tagCount < 1 || tagCount > 10_000) {
       throw new IllegalArgumentException("fixesPerSecond must be 0..5000 and tags 1..10000");
     }

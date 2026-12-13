@@ -23,14 +23,15 @@ import org.slf4j.LoggerFactory;
  *   <li>FILES: a file pair written just before the reset, still unclaimed when it lands. The run
  *       then writes nothing new until the ingester has handled the Clear.
  * </ul>
+ *
+ * <p>Each of those batches also carries a zone, which must not survive either.
  */
 final class AutoResetter {
   private static final Logger LOG = LoggerFactory.getLogger(ScenarioRunner.class);
 
   private final IngestConfiguration cfg;
   private final ScenarioOracle oracle;
-  private final ScenarioKafkaSender sender;
-  private final ScenarioFileWriter files;
+  private final ScenarioOutput output;
   private final AtomicLong sentFixes;
   private ResetPublisher publisher;
 
@@ -42,12 +43,11 @@ final class AutoResetter {
   private long stragglersSent;
   private long filesBeforeReset;
 
-  AutoResetter(IngestConfiguration cfg, ScenarioOracle oracle, ScenarioKafkaSender sender,
-      ScenarioFileWriter files, AtomicLong sentFixes) {
+  AutoResetter(IngestConfiguration cfg, ScenarioOracle oracle, ScenarioOutput output,
+      AtomicLong sentFixes) {
     this.cfg = cfg;
     this.oracle = oracle;
-    this.sender = sender;
-    this.files = files;
+    this.output = output;
     this.sentFixes = sentFixes;
   }
 
@@ -106,27 +106,35 @@ final class AutoResetter {
       int half = stragglers / 2;
       // 1) Open a transaction and push its records into the log, but don't commit yet: they sit
       //    before the reset marker in every partition and become visible only after it commits.
-      ScenarioBatch open = gen.generate(half, Math.max(1, half / 10), now);
+      ScenarioBatch open = gen.generate(half, Math.max(1, half / 10), now)
+          .withZone(gen.extraZone(now));
       oracle.record(open, false);
-      marker = sender.sendAcrossReset(open, oldGen, () -> publisher.reset(List.copyOf(retain)));
+      marker = output.kafka().sendAcrossReset(open, oldGen,
+          () -> publisher.reset(List.copyOf(retain)));
       // 2) Late stragglers: stamped with the old generation, sent after the reset committed.
       ScenarioBatch late = gen.generate(stragglers - half, Math.max(1, (stragglers - half) / 10),
-          now);
+          now).withZone(gen.extraZone(now));
       oracle.record(late, false);
-      sender.send(late, oldGen);
+      output.kafka().send(late, oldGen);
       sentFixes.addAndGet(open.fixes().size() + late.fixes().size());
       stragglersSent += open.sightings().size() + late.sightings().size();
     } else {
       // A file pair that lands just before the Clear: still unclaimed when the reset arrives.
-      ScenarioBatch last = gen.generate(Math.max(1, stragglers), Math.max(1, stragglers / 10), now);
+      ScenarioBatch last = gen.generate(Math.max(1, stragglers), Math.max(1, stragglers / 10), now)
+          .withZone(gen.extraZone(now));
       oracle.record(last, false);
-      files.write(runId, last);
+      output.send(ScenarioMode.FILES, runId, last, oldGen);
       sentFixes.addAndGet(last.fixes().size());
       filesBeforeReset += 2;
       marker = publisher.reset(List.copyOf(retain));
       waitingForIngester = true;
     }
     resetId = marker.resetId();
+    // Every bird's current route and the flyways again, in the new generation: a Clear removed
+    // them (or, for kept species, the same route arrives again and changes nothing).
+    ScenarioBatch again = gen.republish(now);
+    oracle.record(again, true);
+    output.send(mode, runId, again, marker.resetId());
     LOG.info("Scenario {}: auto-reset {} published, keeping {}; {} old-generation sightings "
         + "injected", runId, marker.resetId(), marker.retainSpecies(),
         mode == ScenarioMode.KAFKA ? stragglersSent : stragglers);
