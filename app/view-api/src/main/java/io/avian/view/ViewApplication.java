@@ -51,7 +51,7 @@ public class ViewApplication extends Application<ViewConfiguration> {
     env.lifecycle().manage(history);
     env.lifecycle().manage(meter);
 
-    env.jersey().register(new ZonesResource(System.getenv("ZONES_FILE")));
+    env.jersey().register(new ZonesResource(view));
     env.jersey().register(SseFeature.class);
     env.jersey().register(new ApiResource(view, live, resets, meter, cfg.getInstanceId()));
     env.jersey().register(new HistoryResource(history, view));

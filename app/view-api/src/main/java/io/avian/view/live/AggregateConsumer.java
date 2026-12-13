@@ -21,7 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Replays every partition of the three compacted aggregate topics into an {@link AggregateView}.
+ * Replays every partition of the four compacted aggregate topics into an {@link AggregateView}.
  * No consumer group: partitions are assigned manually and offsets never committed, so every replica
  * (and every restart) reads from the beginning and converges on the same state.
  */
@@ -83,14 +83,15 @@ final class AggregateConsumer {
 
   private void run() {
     try {
-      List<TopicPartition> parts = Stream.of(Topics.AGG, Topics.EFFORT_AGG, Topics.TRACKS_AGG)
+      List<TopicPartition> parts = Stream.of(Topics.AGG, Topics.EFFORT_AGG, Topics.TRACKS_AGG,
+              Topics.ZONES_AGG)
           .flatMap(t -> consumer.partitionsFor(t).stream())
           .map(pi -> new TopicPartition(pi.topic(), pi.partition())).toList();
       partitionCount = parts.size();
       consumer.assign(parts);
       consumer.seekToBeginning(parts);
       Map<TopicPartition, Long> end = consumer.endOffsets(parts);
-      LOG.info("Replaying {} and {} ({} partitions)", Topics.AGG, Topics.EFFORT_AGG, parts.size());
+      LOG.info("Replaying the aggregate topics ({} partitions)", parts.size());
 
       while (running) {
         for (ConsumerRecord<String, byte[]> r : consumer.poll(Duration.ofMillis(200))) {

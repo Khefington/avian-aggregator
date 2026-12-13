@@ -93,7 +93,7 @@ public final class LiveUpdates implements Managed {
     List<EffortCount> effort = new ArrayList<>(view.effort());
     return new Snapshot("snapshot", seq.get(), System.currentTimeMillis(),
         view.caughtUp(), resetStatus(), Totals.of(cells, effort), cells, effort,
-        new ArrayList<>(view.tracks()));
+        new ArrayList<>(view.layers().tracks()), new ArrayList<>(view.layers().zones()));
   }
 
   /** Sends the snapshot and registers the sink under the same lock the tick uses: no gap, no race. */
@@ -121,11 +121,12 @@ public final class LiveUpdates implements Managed {
       boolean reset = view.drainResetFlag();
       List<String> changed = view.drainDirtyCells();
       List<String> changedEffort = view.drainDirtyEffort();
-      List<String> changedTracks = view.drainDirtyTracks();
+      List<String> changedTracks = view.layers().drainDirtyTracks();
+      List<String> changedZones = view.layers().drainDirtyZones();
       ResetStatus status = resetStatus();
       boolean statusChanged = !status.equals(lastSentReset);
-      if (changed.isEmpty() && changedEffort.isEmpty() && changedTracks.isEmpty() && !reset
-          && !statusChanged) {
+      if (changed.isEmpty() && changedEffort.isEmpty() && changedTracks.isEmpty()
+          && changedZones.isEmpty() && !reset && !statusChanged) {
         return;
       }
       lastSentReset = status;
@@ -138,7 +139,7 @@ public final class LiveUpdates implements Managed {
         return;
       }
       clients.broadcast("diff",
-          diffs.build(seq.get(), status, changed, changedEffort, changedTracks));
+          diffs.build(seq.get(), status, changed, changedEffort, changedTracks, changedZones));
     }
   }
 }

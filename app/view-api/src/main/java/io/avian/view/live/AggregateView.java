@@ -9,7 +9,6 @@ import io.avian.common.model.AggEventType;
 import io.avian.common.model.AggKey;
 import io.avian.common.model.CellCount;
 import io.avian.common.model.EffortCount;
-import io.avian.common.model.Track;
 import io.avian.view.ViewConfiguration;
 import io.dropwizard.lifecycle.Managed;
 import java.util.Collection;
@@ -34,8 +33,7 @@ public final class AggregateView implements Managed {
   private final Map<String, EffortCount> effort = new ConcurrentHashMap<>();
   private final DirtyKeys dirtyCells = new DirtyKeys();
   private final DirtyKeys dirtyEffort = new DirtyKeys();
-  private final Map<String, Track> tracks = new ConcurrentHashMap<>();
-  private final DirtyKeys dirtyTracks = new DirtyKeys();
+  private final LiveLayers layers = new LiveLayers();
   private final Map<String, Long> partitionResetIds = new ConcurrentHashMap<>();
   private final AtomicBoolean resetSinceLastDrain = new AtomicBoolean();
 
@@ -79,14 +77,11 @@ public final class AggregateView implements Managed {
       }
       return;
     }
-    if (Topics.TRACKS_AGG.equals(topic)) {
-      if (event == null) {
-        tracks.remove(key);
-      } else if (event.type() == AggEventType.TRACK) {
-        tracks.put(key, event.track());
-      }
-      dirtyTracks.add(key);
-    } else if (Topics.EFFORT_AGG.equals(topic)) {
+    if (layers.apply(topic, key, event)) {
+      lastUpdateAtMs = System.currentTimeMillis();
+      return;
+    }
+    if (Topics.EFFORT_AGG.equals(topic)) {
       if (event == null) {
         effort.remove(key);
       } else if (event.type() == AggEventType.EFFORT) {
@@ -122,17 +117,9 @@ public final class AggregateView implements Managed {
     return effort.values();
   }
 
-  public Collection<Track> tracks() {
-    return tracks.values();
-  }
-
-  public Track track(String tagId) {
-    return tracks.get(tagId);
-  }
-
-  /** Removes and returns the tag ids whose tracks changed since the last call. */
-  public List<String> drainDirtyTracks() {
-    return dirtyTracks.drain();
+  /** Tracks and zones. */
+  public LiveLayers layers() {
+    return layers;
   }
 
   public CellCount cell(String key) {
@@ -158,7 +145,7 @@ public final class AggregateView implements Managed {
     return m == null ? List.of() : m.retainSpecies();
   }
 
-  /** Number of aggregate partitions (sightings, effort, tracks) that have applied the current reset. */
+  /** Aggregate partitions (sightings, effort, tracks, zones) that have applied the current reset. */
   public int partitionsReset() {
     long current = currentResetId();
     return (int) partitionResetIds.values().stream().filter(id -> id == current).count();
