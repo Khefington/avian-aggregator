@@ -7,7 +7,9 @@ import io.avian.common.model.Checklist;
 import io.avian.common.model.Fix;
 import io.avian.common.model.RawEvent;
 import io.avian.common.model.ResetMarker;
+import io.avian.common.model.RoutePlan;
 import io.avian.common.model.Sighting;
+import io.avian.common.model.Zone;
 import io.avian.common.serde.JsonSerde;
 import io.avian.common.sim.ChecklistRow;
 import io.avian.common.sim.FixRow;
@@ -25,8 +27,8 @@ import org.apache.kafka.common.serialization.Serializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 
 /**
- * KAFKA mode: batches straight into the raw topics, one transaction per batch, stamped with a reset
- * generation. The producer is created on first use and dropped after a failed transaction.
+ * Batches straight into the raw topics, one transaction per batch, stamped with a reset generation:
+ * everything in KAFKA mode, and the routes and zones in FILES mode. The producer is created on first use and dropped after a failed transaction.
  */
 final class ScenarioKafkaSender {
   private final IngestConfiguration cfg;
@@ -82,7 +84,20 @@ final class ScenarioKafkaSender {
     }
   }
 
+  /** Only the batch's routes and zones, in one transaction (FILES mode sends the rest as files). */
+  void sendRoutesAndZones(ScenarioBatch b, long gen) {
+    send(ScenarioBatch.of(b.routes(), b.zones()), gen);
+  }
+
   private void sendRecords(ScenarioBatch b, long gen) {
+    for (RoutePlan r : b.routes()) {
+      producer.send(new ProducerRecord<>(Topics.TRACKS_RAW, r.tagId(),
+          ser.serialize(Topics.TRACKS_RAW, RawEvent.of(r, gen))));
+    }
+    for (Zone z : b.zones()) {
+      producer.send(new ProducerRecord<>(Topics.ZONES_RAW, z.zoneId(),
+          ser.serialize(Topics.ZONES_RAW, RawEvent.of(z, gen))));
+    }
     for (FixRow f : b.fixes()) {
       Fix fix = new Fix(f.tagId(), f.normalizedSpecies(), Double.parseDouble(f.lat()),
           Double.parseDouble(f.lon()), f.fixedAtMs());

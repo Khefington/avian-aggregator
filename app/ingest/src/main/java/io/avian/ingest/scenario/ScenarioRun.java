@@ -17,7 +17,9 @@ final class ScenarioRun {
 
   ScenarioRun(RunSettings settings) {
     this.settings = settings;
-    this.generator = new ScenarioGenerator(settings.seed(), settings.tags());
+    // A route lasts the whole run, or random legs under a minute when the run has no end.
+    Long legMs = settings.durationSeconds() == null ? null : settings.durationSeconds() * 1000L;
+    this.generator = new ScenarioGenerator(settings.seed(), settings.tags(), legMs);
     this.fixBucket = settings.fixesPerSecond() == 0 ? null
         : new TokenBucket(settings.fixesPerSecond(), settings.fixesPerSecond());
     // A full second of burst: smooths scheduler jitter, and FILES mode ticks once per second.

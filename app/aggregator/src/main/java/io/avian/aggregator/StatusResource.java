@@ -26,6 +26,7 @@ public class StatusResource {
         "counted", SightingCountProcessor.COUNTED.get(),
         "checklistsCounted", EffortCountProcessor.COUNTED.get(),
         "fixesCounted", TrackProcessor.COUNTED.get(),
+        "zonesCounted", ZoneProcessor.COUNTED.get(),
         "droppedPreReset", AbstractGenerationalCounter.DROPPED_PRE_RESET.get(),
         "retainedInFlight", AbstractGenerationalCounter.RETAINED_IN_FLIGHT.get());
   }

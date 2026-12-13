@@ -1,44 +1,41 @@
 package io.avian.common.sim;
 
+import io.avian.common.model.RoutePlan;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.SplittableRandom;
 
 /**
- * Simulated GPS-tagged birds migrating along the four North American flyways.
+ * Simulated GPS-tagged birds migrating along the four North American flyways, exaggerated for the
+ * demo: every leg spans a whole flyway in big S-curves ({@link MigrationLeg}).
  *
- * Each tag belongs to a migratory species and one flyway route (a polyline from the breeding
- * grounds in the north to the wintering grounds in the south) and keeps a fixed offset from the
- * route's center line. Its position is a function of <em>time</em>: it shuttles south and north
- * along the route with a period of 30 to 60 minutes (migration, sped up for the demo).
+ * A tag's identity (species, flyway) depends only on its number, so TAG-0007 is the same bird in
+ * every run. Each leg is a {@link RoutePlan}: with a fixed leg length (a scenario's duration) one
+ * leg lasts the whole run; without (a run until stopped) each leg lasts a random 20 to 59 s, and
+ * the next one heads back the other way from where it ended. A fix is the bird's place on its leg
+ * at that moment, plus a few km of GPS jitter.
  */
 public final class TagModel {
-
-  public static final List<FlywayRoute> ROUTES = List.of(
-      new FlywayRoute("Pacific", new double[][] {
-          {60.5, -149.5}, {55.0, -131.0}, {49.0, -123.0}, {45.5, -122.6}, {40.5, -122.2},
-          {37.5, -121.0}, {34.5, -118.5}, {32.6, -115.5}, {27.5, -111.0}}),
-      new FlywayRoute("Central", new double[][] {
-          {56.0, -111.0}, {52.0, -106.0}, {49.0, -103.5}, {45.5, -100.5}, {41.0, -99.0},
-          {37.5, -98.5}, {34.0, -100.5}, {30.5, -98.0}, {27.0, -97.6}}),
-      new FlywayRoute("Mississippi", new double[][] {
-          {55.0, -97.0}, {50.5, -95.5}, {47.0, -93.5}, {43.5, -91.2}, {40.0, -90.5},
-          {36.5, -89.8}, {33.0, -90.8}, {30.0, -91.0}, {29.2, -90.2}}),
-      new FlywayRoute("Atlantic", new double[][] {
-          {52.0, -66.0}, {47.0, -68.5}, {44.0, -69.5}, {41.8, -71.0}, {39.4, -75.0},
-          {36.8, -76.2}, {33.5, -79.0}, {30.5, -81.4}, {26.5, -80.6}}));
-
   /** Migratory species that wear tags here (all also in {@link SpeciesCatalog#SPECIES}). */
   static final List<String> TAGGED_SPECIES = List.of("Sandhill Crane", "Mallard", "Common Loon",
       "Snowy Egret", "Bald Eagle", "Red-tailed Hawk", "American Robin", "Painted Bunting");
 
   private final SplittableRandom rnd;
+  private final Long legMs;
   private final List<SimulatedTag> tags = new ArrayList<>();
+  private final List<RoutePlan> started = new ArrayList<>();
   private int next;
 
+  /** Legs of a random 20 to 59 s each. */
   public TagModel(long seed, int tagCount) {
+    this(seed, tagCount, null);
+  }
+
+  /** @param legMs every leg's length, or null for random 20 to 59 s legs */
+  public TagModel(long seed, int tagCount, Long legMs) {
     this.rnd = new SplittableRandom(seed ^ 0x5eed7a65L);
+    this.legMs = legMs;
     for (int i = 0; i < tagCount; i++) {
       tags.add(tag(i));
     }
@@ -50,71 +47,58 @@ public final class TagModel {
     SimulatedTag t = new SimulatedTag();
     t.id = String.format(Locale.ROOT, "TAG-%04d", i + 1);
     t.species = TAGGED_SPECIES.get(r.nextInt(TAGGED_SPECIES.size()));
-    t.route = ROUTES.get(r.nextInt(ROUTES.size()));
-    t.offsetKm = (r.nextDouble() - 0.5) * 320;
-    t.phase = r.nextDouble();
-    t.periodMs = (30 + r.nextDouble() * 30) * 60_000;
+    t.flyway = Flyways.ALL.get(r.nextInt(Flyways.ALL.size()));
+    t.northbound = r.nextBoolean();
     return t;
-  }
-
-  /** 0 = north end, 1 = south end: a triangle wave over the tag's loop. */
-  static double progressAt(double phase, double periodMs, long atMs) {
-    double x = (phase + atMs / periodMs) % 1.0;
-    return x < 0.5 ? x * 2 : 2 - x * 2;
   }
 
   public int tagCount() {
     return tags.size();
   }
 
-  /** The next fix, round-robin over the tags, where that tag is at {@code nowMs}. */
+  /** Starts every leg due by {@code nowMs}; returns the routes started since the last call. */
+  public List<RoutePlan> advance(long nowMs) {
+    for (SimulatedTag t : tags) {
+      ensureLeg(t, nowMs);
+    }
+    List<RoutePlan> out = List.copyOf(started);
+    started.clear();
+    return out;
+  }
+
+  /** Every tag's current route (republished after a Clear). */
+  public List<RoutePlan> currentPlans() {
+    return tags.stream().filter(t -> t.plan != null).map(t -> t.plan).toList();
+  }
+
+  /** The next fix, round-robin over the tags: where that tag is on its leg at {@code nowMs}. */
   public FixRow nextFix(long nowMs) {
     SimulatedTag t = tags.get(next);
     next = (next + 1) % tags.size();
-    double progress = progressAt(t.phase, t.periodMs, nowMs);
-    double[] p = along(t.route.points(), progress, t.offsetKm + (rnd.nextDouble() - 0.5) * 12);
-    return new FixRow(t.id, t.species, fmt(p[0]), fmt(p[1]), nowMs);
+    ensureLeg(t, nowMs);
+    double[] p = t.plan.positionAt(t.plan.progressAt(nowMs));
+    double jitterDeg = 0.04;
+    double lon = p[0] + (rnd.nextDouble() - 0.5) * jitterDeg;
+    double lat = p[1] + (rnd.nextDouble() - 0.5) * jitterDeg;
+    return new FixRow(t.id, t.species, fmt(lat), fmt(lon), nowMs);
   }
 
-  /**
-   * Point at fraction f of the polyline, shifted offsetKm sideways. The sideways direction comes
-   * from a short window around the point (not the current segment), so the offset turns smoothly
-   * through the route's corners instead of jumping.
-   */
-  static double[] along(double[][] pts, double f, double offsetKm) {
-    double[] c = center(pts, f);
-    double[] ahead = center(pts, Math.min(1, f + 0.03));
-    double[] behind = center(pts, Math.max(0, f - 0.03));
-    double dLat = ahead[0] - behind[0];
-    double dLon = (ahead[1] - behind[1]) * Math.cos(Math.toRadians(c[0]));
-    double len = Math.hypot(dLat, dLon);
-    double lat = c[0];
-    double lon = c[1];
-    if (len > 0) {
-      double deg = offsetKm / 111.0;
-      lat += -dLon / len * deg;
-      lon += dLat / len * deg / Math.cos(Math.toRadians(lat));
+  private void ensureLeg(SimulatedTag t, long nowMs) {
+    if (t.plan != null && (legMs != null || nowMs < t.plan.endMs())) {
+      return; // a fixed-length leg lasts the whole run; the bird then rests at its end
     }
-    return new double[] {lat, lon};
-  }
-
-  /** Point at fraction f of the polyline's length (in degrees), on the center line. */
-  private static double[] center(double[][] pts, double f) {
-    double[] seg = new double[pts.length - 1];
-    double total = 0;
-    for (int i = 0; i < seg.length; i++) {
-      seg[i] = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
-      total += seg[i];
+    long start = t.plan == null ? nowMs : t.plan.endMs();
+    if (t.plan != null) {
+      t.northbound = !t.northbound; // turn around where the last leg ended
     }
-    double target = Math.max(0, Math.min(1, f)) * total;
-    int i = 0;
-    while (i < seg.length - 1 && target > seg[i]) {
-      target -= seg[i];
-      i++;
+    long length = legMs != null ? legMs : 20_000 + rnd.nextInt(40_000);
+    t.plan = new RoutePlan(t.id, t.species, start, start + length,
+        MigrationLeg.path(t.flyway, t.northbound, rnd));
+    if (nowMs >= t.plan.endMs()) {
+      ensureLeg(t, nowMs); // a long gap (e.g. a paused generator): skip ahead
+      return;
     }
-    double u = seg[i] == 0 ? 0 : target / seg[i];
-    return new double[] {pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u,
-        pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u};
+    started.add(t.plan);
   }
 
   private static String fmt(double v) {

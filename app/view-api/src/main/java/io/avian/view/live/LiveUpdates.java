@@ -5,6 +5,7 @@ import io.avian.common.model.EffortCount;
 import io.avian.view.ViewConfiguration;
 import io.avian.view.payload.Pipeline;
 import io.avian.view.payload.ResetStatus;
+import io.avian.view.payload.ResourceSummary;
 import io.avian.view.payload.Snapshot;
 import io.avian.view.payload.Totals;
 import io.dropwizard.lifecycle.Managed;
@@ -40,6 +41,7 @@ public final class LiveUpdates implements Managed {
   private ScheduledExecutorService exec;
   private ResetStatus lastSentReset;
   private volatile Pipeline pipeline;
+  private volatile ResourceSummary resources;
 
   public LiveUpdates(ViewConfiguration cfg, AggregateView view) {
     this.cfg = cfg;
@@ -83,6 +85,16 @@ public final class LiveUpdates implements Managed {
     }
   }
 
+  /** From the ResourceView, every two seconds: CPU and memory for the top bar. */
+  public void publishResources(ResourceSummary r) {
+    resources = r;
+    synchronized (lock) {
+      if (!clients.isEmpty()) {
+        clients.broadcast("resources", r);
+      }
+    }
+  }
+
   ResetStatus resetStatus() {
     return new ResetStatus(view.currentResetId(), view.partitionsReset(),
         view.partitionCount(), view.currentRetain());
@@ -93,7 +105,7 @@ public final class LiveUpdates implements Managed {
     List<EffortCount> effort = new ArrayList<>(view.effort());
     return new Snapshot("snapshot", seq.get(), System.currentTimeMillis(),
         view.caughtUp(), resetStatus(), Totals.of(cells, effort), cells, effort,
-        new ArrayList<>(view.tracks()));
+        new ArrayList<>(view.layers().tracks()), new ArrayList<>(view.layers().zones()));
   }
 
   /** Sends the snapshot and registers the sink under the same lock the tick uses: no gap, no race. */
@@ -103,6 +115,10 @@ public final class LiveUpdates implements Managed {
       Pipeline p = pipeline;
       if (p != null) {
         clients.send(sink, "pipeline", p);
+      }
+      ResourceSummary r = resources;
+      if (r != null) {
+        clients.send(sink, "resources", r);
       }
       clients.register(sink);
     }
@@ -121,11 +137,12 @@ public final class LiveUpdates implements Managed {
       boolean reset = view.drainResetFlag();
       List<String> changed = view.drainDirtyCells();
       List<String> changedEffort = view.drainDirtyEffort();
-      List<String> changedTracks = view.drainDirtyTracks();
+      List<String> changedTracks = view.layers().drainDirtyTracks();
+      List<String> changedZones = view.layers().drainDirtyZones();
       ResetStatus status = resetStatus();
       boolean statusChanged = !status.equals(lastSentReset);
-      if (changed.isEmpty() && changedEffort.isEmpty() && changedTracks.isEmpty() && !reset
-          && !statusChanged) {
+      if (changed.isEmpty() && changedEffort.isEmpty() && changedTracks.isEmpty()
+          && changedZones.isEmpty() && !reset && !statusChanged) {
         return;
       }
       lastSentReset = status;
@@ -138,7 +155,7 @@ public final class LiveUpdates implements Managed {
         return;
       }
       clients.broadcast("diff",
-          diffs.build(seq.get(), status, changed, changedEffort, changedTracks));
+          diffs.build(seq.get(), status, changed, changedEffort, changedTracks, changedZones));
     }
   }
 }

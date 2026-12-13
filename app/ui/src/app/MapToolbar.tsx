@@ -17,11 +17,13 @@ interface Props {
   view3d: boolean;
   onView3d: (on: boolean) => void;
   hexCount: number;
+  expanded: boolean;
+  onExpand: (on: boolean) => void;
 }
 
-/** Above the map: metric, species filter, 2D / 3D, and how many hexagons are drawn. */
+/** Above the map: metric, species filter, 2D / 3D, how many hexagons are drawn, and Expand. */
 export function MapToolbar({ metric, onMetric, species, onSpecies, speciesTotals, view3d, onView3d,
-  hexCount }: Props) {
+  hexCount, expanded, onExpand }: Props) {
   return (
     <div className="toolbar">
       <div className="segmented" role="group" aria-label="Metric">
@@ -43,6 +45,10 @@ export function MapToolbar({ metric, onMetric, species, onSpecies, speciesTotals
         <button aria-pressed={view3d} onClick={() => onView3d(true)}>3D globe</button>
       </div>
       <span className="hint">{fmt.format(hexCount)} hexagons</span>
+      <button className="ghost expand" aria-pressed={expanded} onClick={() => onExpand(!expanded)}
+        title={expanded ? "Back to the normal layout (Esc)" : "Fill the window with the map"}>
+        {expanded ? "Exit full view" : "Expand"}
+      </button>
     </div>
   );
 }

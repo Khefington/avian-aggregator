@@ -3,13 +3,15 @@ package io.avian.aggregator;
 import io.avian.common.model.AggEvent;
 import io.avian.common.model.Fix;
 import io.avian.common.model.RawEvent;
+import io.avian.common.model.RoutePlan;
 import io.avian.common.model.Track;
 import java.util.concurrent.atomic.AtomicLong;
 import org.apache.kafka.streams.processor.api.Record;
 
 /**
- * Builds each tagged bird's recent path from its GPS fixes. Keyed by tag id, so all of one bird's
- * fixes are on one partition and one task. Same exactly-once, Clear and keep-species rules as the
+ * Builds each tagged bird's path from its GPS fixes and predicted routes. Keyed by tag id, so all
+ * of one bird's records are on one partition and one task, in order: a route arrives before the
+ * fixes of its leg. Same exactly-once, Clear and keep-species rules as the
  * counters: a Clear drops every track except those of kept species.
  */
 final class TrackProcessor extends AbstractGenerationalCounter<Track> {
@@ -25,7 +27,10 @@ final class TrackProcessor extends AbstractGenerationalCounter<Track> {
 
   @Override
   protected String speciesOf(RawEvent event) {
-    return event.fix() == null ? null : event.fix().species();
+    if (event.fix() != null) {
+      return event.fix().species();
+    }
+    return event.route() == null ? null : event.route().species();
   }
 
   @Override
@@ -41,6 +46,14 @@ final class TrackProcessor extends AbstractGenerationalCounter<Track> {
 
   @Override
   protected void count(Record<String, RawEvent> msg, RawEvent event, long gen, long bucketMs) {
+    RoutePlan plan = event.route();
+    if (plan != null) {
+      Track existing = counts.get(plan.tagId());
+      Track updated = existing == null ? Track.planned(plan) : existing.withPlan(plan);
+      counts.put(plan.tagId(), updated);
+      forwardTotal(plan.tagId(), AggEvent.track(updated), msg.timestamp());
+      return;
+    }
     Fix f = event.fix();
     if (f == null) {
       return;

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { CellAggregate } from "../data/aggregate";
 import type { Metric } from "../data/types";
 import { Hex } from "./Hex";
+import { hexName } from "./hexName";
 import { WIDTH, HEIGHT, statesPath, outlinePath, bordersPath, hexPath } from "./projection";
 import { radarColor, type RadarStep } from "./radar";
 
@@ -59,6 +60,7 @@ export function UsMap({ cells, metric, steps, speciesLabel }: Props) {
           top: hover.flipY ? undefined : hover.y + 14,
           bottom: hover.flipY ? `calc(100% - ${hover.y - 14}px)` : undefined,
         }}>
+          <div className="tt-name">Hexagon {hexName(hovered.cell)}</div>
           <div className="tt-title">
             {metric === "sightings" ? count(hovered.value, "sighting", "sightings")
               : metric === "birds" ? count(hovered.value, "bird", "birds")

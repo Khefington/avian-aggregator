@@ -21,14 +21,20 @@ class TracksTest extends TopologyTestBase {
   }
 
   @Test
-  void tracksKeepOnlyTheNewestPoints() {
-    for (int i = 0; i < Track.MAX_POINTS + 30; i++) {
+  void longTracksThinOldPointsButKeepWhereTheyStarted() {
+    int n = Track.MAX_POINTS * 3;
+    for (int i = 0; i < n; i++) {
       fix("T1", "Mallard", 40, i, 0);
     }
     var t = materialize(tracksAgg).get("T1").track();
-    assertThat(t.fixes()).isEqualTo(Track.MAX_POINTS + 30);
-    assertThat(t.points()).hasSize(Track.MAX_POINTS);
-    assertThat(t.points().get(0)[2]).isEqualTo(30.0);
+    assertThat(t.fixes()).isEqualTo(n);
+    assertThat(t.points()).hasSizeLessThanOrEqualTo(Track.MAX_POINTS);
+    assertThat(t.points().get(0)[2]).isEqualTo(0.0); // the start stays
+    // The newest points stay at full detail.
+    var newest = t.points().subList(t.points().size() - Track.NEWEST_KEPT / 2, t.points().size());
+    for (int i = 0; i < newest.size(); i++) {
+      assertThat(newest.get(i)[2]).isEqualTo(n - newest.size() + i);
+    }
   }
 
   @Test

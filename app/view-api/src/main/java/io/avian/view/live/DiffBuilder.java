@@ -3,6 +3,7 @@ package io.avian.view.live;
 import io.avian.common.model.CellCount;
 import io.avian.common.model.EffortCount;
 import io.avian.common.model.Track;
+import io.avian.common.model.Zone;
 import io.avian.view.payload.Diff;
 import io.avian.view.payload.ResetStatus;
 import io.avian.view.payload.Totals;
@@ -21,7 +22,7 @@ final class DiffBuilder {
   }
 
   Diff build(long seq, ResetStatus status, List<String> changed, List<String> changedEffort,
-      List<String> changedTracks) {
+      List<String> changedTracks, List<String> changedZones) {
     List<CellCount> upserts = new ArrayList<>();
     List<String> deletes = new ArrayList<>();
     for (String k : changed) {
@@ -45,15 +46,25 @@ final class DiffBuilder {
     List<Track> trackUpserts = new ArrayList<>();
     List<String> trackDeletes = new ArrayList<>();
     for (String k : changedTracks) {
-      Track t = view.track(k);
+      Track t = view.layers().track(k);
       if (t == null) {
         trackDeletes.add(k);
       } else {
         trackUpserts.add(t);
       }
     }
+    List<Zone> zoneUpserts = new ArrayList<>();
+    List<String> zoneDeletes = new ArrayList<>();
+    for (String k : changedZones) {
+      Zone z = view.layers().zone(k);
+      if (z == null) {
+        zoneDeletes.add(k);
+      } else {
+        zoneUpserts.add(z);
+      }
+    }
     return new Diff("diff", seq, System.currentTimeMillis(), status,
         Totals.of(view.cells(), view.effort()), upserts, deletes, effortUpserts, effortDeletes,
-        trackUpserts, trackDeletes);
+        trackUpserts, trackDeletes, zoneUpserts, zoneDeletes);
   }
 }

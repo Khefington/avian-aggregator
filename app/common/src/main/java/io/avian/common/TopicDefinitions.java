@@ -96,6 +96,21 @@ public final class TopicDefinitions {
                     "min.cleanable.dirty.ratio", "0.2",
                     "delete.retention.ms", String.valueOf(Duration.ofHours(24).toMillis())));
 
-    return List.of(raw, agg, ledger, control, effortRaw, effortAgg, history, tracksRaw, tracksAgg);
+    NewTopic zonesRaw = new NewTopic(Topics.ZONES_RAW, partitions, rf).configs(Map.of(
+        "cleanup.policy", "delete", "retention.ms", rawRetention, "min.insync.replicas", minIsr));
+    NewTopic zonesAgg = new NewTopic(Topics.ZONES_AGG, partitions, rf).configs(Map.of(
+        "cleanup.policy", "compact", "min.insync.replicas", minIsr,
+        "segment.ms", String.valueOf(Duration.ofMinutes(10).toMillis()),
+        "min.cleanable.dirty.ratio", "0.2",
+        "delete.retention.ms", String.valueOf(Duration.ofHours(24).toMillis())));
+    // Samples are only interesting for seconds: compacted to the latest per service, and dropped
+    // after an hour so services that went away disappear.
+    NewTopic metrics = new NewTopic(Topics.METRICS, 1, rf).configs(Map.of(
+        "cleanup.policy", "compact,delete",
+        "retention.ms", String.valueOf(Duration.ofHours(1).toMillis()),
+        "segment.ms", String.valueOf(Duration.ofMinutes(10).toMillis())));
+
+    return List.of(raw, agg, ledger, control, effortRaw, effortAgg, history, tracksRaw, tracksAgg,
+        zonesRaw, zonesAgg, metrics);
   }
 }

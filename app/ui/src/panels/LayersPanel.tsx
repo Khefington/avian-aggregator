@@ -7,10 +7,9 @@ import { ZONE_LABELS, zoneCounts, type Zone, type ZoneKind } from "../data/zones
 
 const fmt = new Intl.NumberFormat();
 
-
 export interface GlobeStatus {
   renderer: { webgl: boolean; renderer: string; software: boolean };
-  profile: "low" | "full";
+  profile: "low" | "full" | "cpu";
   hexes: number;
   tracks: number;
   lastFrameMs: number | null;
@@ -24,10 +23,21 @@ interface Props {
   detail: Detail;
   setDetail: (d: Detail) => void;
   status: GlobeStatus | null;
+  /** False on the 2D map: the layers belong to the globe. */
+  globeOpen: boolean;
+  onOpenGlobe: () => void;
 }
 
-/** Layer switches, live sightings per zone, the track legend and what the renderer is doing. */
-export function GlobePanel({ zones, hexes, layers, setLayers, detail, setDetail, status }: Props) {
+const DETAILS: { id: Detail; label: string; title: string }[] = [
+  { id: "auto", label: "Auto", title: "WebGL, low detail on software WebGL, full on a GPU" },
+  { id: "low", label: "Low", title: "WebGL, for browsers without a GPU (software WebGL)" },
+  { id: "full", label: "Full", title: "WebGL, every hexagon" },
+  { id: "cpu", label: "CPU only", title: "No WebGL at all: drawn by the CPU on a 2D canvas" },
+];
+
+/** The globe's layer switches, live sightings per zone, the track legend and the renderer. */
+export function LayersPanel({ zones, hexes, layers, setLayers, detail, setDetail, status, globeOpen,
+  onOpenGlobe }: Props) {
   // Zone counts are point-in-polygon per hexagon: recompute at most every 2 s.
   const [counts, setCounts] = useState<number[]>([]);
   useEffect(() => {
@@ -36,10 +46,10 @@ export function GlobePanel({ zones, hexes, layers, setLayers, detail, setDetail,
   }, [zones, hexes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byKind = useMemo(() => {
-    const m = new Map<ZoneKind, { name: string; count: number }[]>();
+    const m = new Map<ZoneKind, { id: string; name: string; count: number }[]>();
     zones.forEach((z, i) => {
       const list = m.get(z.properties.kind) ?? [];
-      list.push({ name: z.properties.name, count: counts[i] ?? 0 });
+      list.push({ id: z.properties.id, name: z.properties.name, count: counts[i] ?? 0 });
       m.set(z.properties.kind, list);
     });
     return m;
@@ -48,8 +58,12 @@ export function GlobePanel({ zones, hexes, layers, setLayers, detail, setDetail,
   const toggle = (k: keyof Layers) => setLayers({ ...layers, [k]: !layers[k] });
 
   return (
-    <section className="globe-panel">
+    <section className="panel layers-panel" aria-label="Globe layers">
       <h2>Globe layers</h2>
+      {!globeOpen && (
+        <p className="sub">These layers are drawn on the 3D globe.{" "}
+          <button className="link" onClick={onOpenGlobe}>Open the globe</button></p>
+      )}
       <div className="layer-toggles">
         <label className="check"><input type="checkbox" checked={layers.hexes} onChange={() => toggle("hexes")} />Hexagons</label>
         <label className="check"><input type="checkbox" checked={layers.tracks} onChange={() => toggle("tracks")} />Tagged-bird tracks</label>
@@ -69,33 +83,33 @@ export function GlobePanel({ zones, hexes, layers, setLayers, detail, setDetail,
             <span className="swatch" style={{ background: ZONE_STYLE[k].fill }} />
             {ZONE_LABELS[k]}
           </label>
+          {layers[k] && !(byKind.get(k) ?? []).length && <p className="zone-none">None yet</p>}
           {layers[k] && (
             <ol className="zone-list">
               {(byKind.get(k) ?? []).map((z) => (
-                <li key={z.name}><span>{z.name}</span><span className="num">{fmt.format(z.count)}</span></li>
+                <li key={z.id}><span>{z.name}</span><span className="num">{fmt.format(z.count)}</span></li>
               ))}
             </ol>
           )}
         </div>
       ))}
       <p className="hint-text">Numbers are sightings inside each zone right now (by hexagon center).
-        Zones are fictional, from <code>/api/zones</code>; replace them with your own GeoJSON.</p>
+        Zones are fictional: the scenario player publishes them as data, and a Clear removes them.</p>
 
       <h2>Rendering</h2>
       <div className="segmented full" role="group" aria-label="Globe detail">
-        {(["auto", "low", "full"] as Detail[]).map((d) => (
-          <button key={d} aria-pressed={detail === d} onClick={() => setDetail(d)}
-            title={d === "low" ? "For browsers without a GPU (software WebGL)" : undefined}>
-            {d === "auto" ? "Auto" : d === "low" ? "Low" : "Full"}
-          </button>
+        {DETAILS.map((d) => (
+          <button key={d.id} aria-pressed={detail === d.id} onClick={() => setDetail(d.id)}
+            title={d.title}>{d.label}</button>
         ))}
       </div>
       {status && (
         <p className="sub renderer-line">
-          {status.renderer.software ? "Software WebGL" : "GPU"} · {status.profile} detail ·{" "}
+          {status.profile === "cpu" ? "CPU, no WebGL" : status.renderer.software ? "Software WebGL"
+            : "GPU"}{status.profile === "cpu" ? "" : ` · ${status.profile} detail`} ·{" "}
           {fmt.format(status.hexes)} hexagons · {fmt.format(status.tracks)} tracks
           {status.lastFrameMs !== null && <> · last frame {Math.round(status.lastFrameMs)} ms</>}
-          <br /><small title="WebGL renderer">{status.renderer.renderer}</small>
+          <br /><small title="Renderer">{status.renderer.renderer}</small>
         </p>
       )}
     </section>

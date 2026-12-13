@@ -34,9 +34,12 @@ public final class SchemaContracts {
     BY_TOPIC.put(Topics.RAW, "raw-event");
     BY_TOPIC.put(Topics.EFFORT_RAW, "raw-event");
     BY_TOPIC.put(Topics.TRACKS_RAW, "raw-event");
+    BY_TOPIC.put(Topics.ZONES_RAW, "raw-event");
     BY_TOPIC.put(Topics.AGG, "agg-event");
     BY_TOPIC.put(Topics.EFFORT_AGG, "agg-event");
     BY_TOPIC.put(Topics.TRACKS_AGG, "agg-event");
+    BY_TOPIC.put(Topics.ZONES_AGG, "agg-event");
+    BY_TOPIC.put(Topics.METRICS, "resource-sample");
     BY_TOPIC.put(Topics.HISTORY, "history-event");
     BY_TOPIC.put(Topics.INGEST_LEDGER, "ledger-entry");
     BY_TOPIC.put(Topics.CONTROL, "reset-marker");

@@ -20,10 +20,12 @@ import { ZoneLayer } from "./ZoneLayer";
  */
 export default function Globe(props: GlobeProps) {
   const renderer = useMemo(() => detectRenderer(), []);
-  const profile = PROFILES[props.detail === "auto" ? (renderer.software ? "low" : "full") : props.detail];
+  const want = props.detail === "low" || props.detail === "full" ? props.detail
+    : renderer.software ? "low" : "full";
+  const profile = PROFILES[want];
   const [drawn, setDrawn] = useState(0);
 
-  if (!renderer.webgl) return <NoWebGl />;
+  if (!renderer.webgl) return <NoWebGl onUseCpu={props.onUseCpu} />;
 
   return (
     <GlobeErrorBoundary>

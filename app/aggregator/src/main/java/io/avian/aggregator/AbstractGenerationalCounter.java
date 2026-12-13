@@ -93,7 +93,8 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
     }
     if (event.resetGen() != chain.current()) {
       if (!chain.accepts(event.resetGen(), speciesOf(event))) {
-        if (chain.markers().isEmpty() && event.resetGen() != 0 && unknownGenWarnings + 1 < 3) {
+        if (chain.markers().isEmpty() && event.resetGen() != 0 && unknownGenWarnings < 3) {
+          unknownGenWarnings++; // warn at most 3 times per processor, not once per record
           LOG.warn("{}: data stamped with reset {} but this partition has seen no reset.",
               countsStore,
               event.resetGen());

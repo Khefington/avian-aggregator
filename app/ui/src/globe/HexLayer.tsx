@@ -75,6 +75,12 @@ export function HexLayer({ hexes, steps, metric, profile, visible, onDrawn }: { 
       }
       scene.requestRender();
     };
+    // A Clear empties the map: show that at once rather than up to rebuildMs later.
+    if (!hexes.length && prim.current) {
+      if (timer.current !== null) window.clearTimeout(timer.current);
+      build();
+      return;
+    }
     // Throttle: rebuild now if the last build was long enough ago, otherwise once the interval ends.
     const wait = Math.max(0, profile.rebuildMs - (performance.now() - lastBuild.current));
     if (timer.current === null) timer.current = window.setTimeout(build, wait);

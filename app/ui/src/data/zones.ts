@@ -1,10 +1,12 @@
 import { geoArea, geoContains, geoDistance } from "d3-geo";
-import type { Feature, FeatureCollection, Geometry } from "geojson";
+import type { Feature, Geometry } from "geojson";
 import { cellToLatLng } from "h3-js";
+import type { ZoneRecord } from "./types";
 
 export type ZoneKind = "flyway" | "hpai" | "sanctuary";
 
 export interface ZoneProps {
+  id: string;
   name: string;
   kind: ZoneKind;
   /** hpai zones are a Point plus a radius. */
@@ -19,17 +21,25 @@ export const ZONE_LABELS: Record<ZoneKind, string> = {
   sanctuary: "Nesting sanctuaries",
 };
 
-export async function fetchZones(): Promise<Zone[]> {
-  const r = await fetch("/api/zones");
-  if (!r.ok) throw new Error(`zones: HTTP ${r.status}`);
-  const fc = (await r.json()) as FeatureCollection<Geometry, ZoneProps>;
-  return fc.features.filter((f) => f.properties && f.properties.kind in ZONE_LABELS).map(fixWinding);
+/** The live zones as GeoJSON features (for d3 and Cesium), in a stable order. */
+export function zonesFrom(records: Iterable<ZoneRecord>): Zone[] {
+  return [...records].filter((z) => z.kind in ZONE_LABELS)
+    .sort((a, b) => a.kind.localeCompare(b.kind) || a.createdAtMs - b.createdAtMs
+      || a.zoneId.localeCompare(b.zoneId))
+    .map((z): Zone => fixWinding({
+      type: "Feature",
+      id: z.zoneId,
+      properties: { id: z.zoneId, name: z.name, kind: z.kind, radiusKm: z.radiusKm },
+      geometry: z.ring
+        ? { type: "Polygon", coordinates: [z.ring] }
+        : { type: "Point", coordinates: [z.lon ?? 0, z.lat ?? 0] },
+    }));
 }
 
 /**
  * d3's spherical geometry reads a polygon's ring direction: the wrong way round means "the whole
- * Earth except this area". GeoJSON files in the wild use either direction, so if a polygon covers
- * more than half the sphere, reverse its rings.
+ * Earth except this area". Generated zones can come either way round, so if a polygon covers more
+ * than half the sphere, reverse its rings.
  */
 function fixWinding(z: Zone): Zone {
   if (z.geometry.type !== "Polygon" || geoArea(z) <= 2 * Math.PI) return z;

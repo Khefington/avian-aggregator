@@ -4,5 +4,6 @@ public enum AggEventType {
   COUNT,
   EFFORT,
   RESET,
-  TRACK
+  TRACK,
+  ZONE
 }

@@ -1,6 +1,7 @@
 package io.avian.ingest;
 
 import com.codahale.metrics.health.HealthCheck;
+import io.avian.common.metrics.ResourceReporter;
 import io.avian.ingest.api.ScenarioResource;
 import io.avian.ingest.api.StatusResource;
 import io.avian.ingest.inbox.FileIngester;
@@ -11,6 +12,7 @@ import io.dropwizard.configuration.SubstitutingSourceProvider;
 import io.dropwizard.core.Application;
 import io.dropwizard.core.setup.Bootstrap;
 import io.dropwizard.core.setup.Environment;
+import io.dropwizard.lifecycle.Managed;
 
 /** Ingest service: inbox directory to {@code avian.sightings.raw}. */
 public class IngestApplication extends Application<IngestConfiguration> {
@@ -38,6 +40,18 @@ public class IngestApplication extends Application<IngestConfiguration> {
     env.lifecycle().manage(ingester);
     ScenarioRunner scenarios = new ScenarioRunner(cfg, ingester);
     env.lifecycle().manage(scenarios);
+    ResourceReporter reporter = new ResourceReporter(cfg.getKafka(), "ingest", cfg.getInstanceId());
+    env.lifecycle().manage(new Managed() { // after the services above have created the topics
+      @Override
+      public void start() {
+        reporter.start();
+      }
+
+      @Override
+      public void stop() {
+        reporter.close();
+      }
+    });
 
     env.healthChecks().register("ingester", new HealthCheck() {
       @Override

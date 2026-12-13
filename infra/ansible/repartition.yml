@@ -15,7 +15,6 @@
       ansible.builtin.assert:
         that: confirm_wipe | default('no') == 'yes'
         fail_msg: "This deletes all Kafka data. Re-run with -e confirm_wipe=yes"
-      run_once: true
 
     - name: Remove the stack
       ansible.builtin.command: "docker stack rm {{ avian_stack_name }}"

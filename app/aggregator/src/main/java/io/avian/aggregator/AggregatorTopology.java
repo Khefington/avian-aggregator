@@ -8,6 +8,7 @@ import io.avian.common.model.HistoryEvent;
 import io.avian.common.model.RawEvent;
 import io.avian.common.model.ResetChain;
 import io.avian.common.model.Track;
+import io.avian.common.model.Zone;
 import io.avian.common.serde.JsonSerde;
 import org.apache.kafka.common.serialization.Deserializer;
 import org.apache.kafka.common.serialization.Serdes;
@@ -73,6 +74,17 @@ public final class AggregatorTopology {
             Stores.persistentKeyValueStore(TrackProcessor.RESET_STORE),
             Serdes.String(), JsonSerde.of(ResetChain.class)), "track-builder");
     t.addSink(TrackProcessor.AGG_SINK, Topics.TRACKS_AGG, keySer, anySer, "track-builder");
+
+    // ---- zones (no history: zones are a live layer)
+    t.addSource("zones-source", Serdes.String().deserializer(), rawDeser, Topics.ZONES_RAW);
+    t.addProcessor("zone-keeper", ZoneProcessor::new, "zones-source");
+    t.addStateStore(Stores.keyValueStoreBuilder(
+            Stores.persistentKeyValueStore(ZoneProcessor.ZONES_STORE),
+            Serdes.String(), JsonSerde.of(Zone.class)), "zone-keeper");
+    t.addStateStore(Stores.keyValueStoreBuilder(
+            Stores.persistentKeyValueStore(ZoneProcessor.RESET_STORE),
+            Serdes.String(), JsonSerde.of(ResetChain.class)), "zone-keeper");
+    t.addSink(ZoneProcessor.AGG_SINK, Topics.ZONES_AGG, keySer, anySer, "zone-keeper");
     return t;
   }
 }

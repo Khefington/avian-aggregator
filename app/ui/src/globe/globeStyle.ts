@@ -11,11 +11,13 @@ export const trackColor = (species: string) => {
 };
 
 export const GLOBE_COLOR = "#16202e";
-/** Hexagons sit at HEX_HEIGHT; flat zones float just above so their translucent fill tints them. */
-export const HEX_HEIGHT = 1000;
-export const FLAT_ZONE_HEIGHT = 2500;
-export const ZONE_STYLE: Record<ZoneKind, { fill: string; alpha: number; line: string; extrudeM: number }> = {
-  flyway: { fill: "#9db8e8", alpha: 0.16, line: "#c3d4f2", extrudeM: 0 },
-  hpai: { fill: "#e34948", alpha: 0.38, line: "#ff8a88", extrudeM: 120_000 },
-  sanctuary: { fill: "#1baf7a", alpha: 0.38, line: "#5fd3a4", extrudeM: 45_000 },
+// Layers never share a height, so nothing z-fights or cuts through anything else: zones are draped
+// on the ground, hexagons float a little above them, and tracks arc far above both.
+export const HEX_HEIGHT = 5_000;
+/** Where a track's arc starts and ends, above the hexagons. */
+export const TRACK_BASE_HEIGHT = 15_000;
+export const ZONE_STYLE: Record<ZoneKind, { fill: string; alpha: number; line: string }> = {
+  flyway: { fill: "#9db8e8", alpha: 0.16, line: "#c3d4f2" },
+  hpai: { fill: "#e34948", alpha: 0.38, line: "#ff8a88" },
+  sanctuary: { fill: "#1baf7a", alpha: 0.38, line: "#5fd3a4" },
 };

@@ -24,14 +24,14 @@ import org.slf4j.LoggerFactory;
  *       current reset generation.
  * FILES: one file per kind into the inbox every second, through the normal file path,
  * so its extra latency is visible next to KAFKA mode.
- *
+ * Routes and zones, which the player publishes itself, go to Kafka directly in both modes.
  */
 public final class ScenarioRunner implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(ScenarioRunner.class);
 
   private final FileIngester ingester;
   private final ScenarioKafkaSender sender;
-  private final ScenarioFileWriter files;
+  private final ScenarioOutput output;
   private final ScenarioOracle oracle;
   private final AutoResetter autoReset;
   private final ScheduledExecutorService exec =
@@ -51,9 +51,9 @@ public final class ScenarioRunner implements Managed {
     this.ingester = ingester;
     H3Cells cells = new H3Cells(cfg.getH3Resolution());
     this.sender = new ScenarioKafkaSender(cfg, cells);
-    this.files = new ScenarioFileWriter(Path.of(cfg.getInboxRoot()));
+    this.output = new ScenarioOutput(sender, new ScenarioFileWriter(Path.of(cfg.getInboxRoot())));
     this.oracle = new ScenarioOracle(cells);
-    this.autoReset = new AutoResetter(cfg, oracle, sender, files, sentFixes);
+    this.autoReset = new AutoResetter(cfg, oracle, output, sentFixes);
   }
 
   @Override
@@ -96,9 +96,7 @@ public final class ScenarioRunner implements Managed {
     RunSettings settings = RunSettings.of(req);
     ScenarioMode mode = settings.mode();
     autoReset.configure(settings);
-    if (mode == ScenarioMode.KAFKA) {
-      sender.ensureStarted();
-    }
+    sender.ensureStarted(); // routes and zones go straight to Kafka in both modes
     sentFixes.set(0);
     oracle.reset();
     sentWindow.reset();
@@ -163,12 +161,7 @@ public final class ScenarioRunner implements Managed {
 
     long birds = batch.sightings().stream().mapToLong(SightingRow::count).sum();
     long minutes = batch.checklists().stream().mapToLong(ChecklistRow::durationMinutes).sum();
-    long written = 0;
-    if (mode == ScenarioMode.KAFKA) {
-      sender.send(batch, autoReset.generation(ingester));
-    } else if (!batch.isEmpty()) {
-      written = files.write(s.runId(), batch);
-    }
+    long written = output.send(mode, s.runId(), batch, autoReset.generation(ingester));
     sentFixes.addAndGet(batch.fixes().size());
 
     sentWindow.add(batch.sightings().size());

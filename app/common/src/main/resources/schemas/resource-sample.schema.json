@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ResourceSample",
+  "description": "avian.metrics (compacted, 1 h): one service instance's CPU and memory, and its node's totals, sampled every 2 s.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "service": {
+      "type": "string"
+    },
+    "instance": {
+      "type": "string"
+    },
+    "node": {
+      "type": "string"
+    },
+    "cpuCores": {
+      "type": "number",
+      "minimum": 0
+    },
+    "cpuLimitCores": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "memoryBytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "memoryLimitBytes": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "nodeCpuBusyCores": {
+      "type": "number",
+      "minimum": 0
+    },
+    "nodeCores": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "nodeMemoryUsedBytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nodeMemoryTotalBytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "atMs": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "service",
+    "instance",
+    "node",
+    "cpuCores",
+    "memoryBytes",
+    "nodeCores",
+    "atMs"
+  ]
+}

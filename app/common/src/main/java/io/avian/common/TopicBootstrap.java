@@ -78,7 +78,8 @@ public final class TopicBootstrap {
   private static void checkPartitionCounts(Admin admin, KafkaSettings settings)
       throws ExecutionException, InterruptedException {
     Map<String, TopicDescription> described = admin.describeTopics(List.of(Topics.RAW, Topics.AGG,
-        Topics.EFFORT_RAW, Topics.EFFORT_AGG, Topics.HISTORY, Topics.TRACKS_RAW, Topics.TRACKS_AGG))
+        Topics.EFFORT_RAW, Topics.EFFORT_AGG, Topics.HISTORY, Topics.TRACKS_RAW, Topics.TRACKS_AGG,
+        Topics.ZONES_RAW, Topics.ZONES_AGG))
         .allTopicNames().get();
     for (Map.Entry<String, TopicDescription> e : described.entrySet()) {
       int actual = e.getValue().partitions().size();

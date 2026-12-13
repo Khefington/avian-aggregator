@@ -47,16 +47,41 @@ export interface Snapshot {
   cells: CellCount[];
   effort: EffortCount[];
   tracks?: Track[];
+  zones?: ZoneRecord[];
 }
 
-/** Mirrors io.avian.common.model.Track: one tagged bird's recent path. */
+/** Mirrors io.avian.common.model.RoutePlan: where a tagged bird is expected to fly on one leg. */
+export interface RoutePlan {
+  tagId: string;
+  species: string;
+  startMs: number;
+  endMs: number;
+  /** [lon, lat] at evenly spaced moments from start to end. */
+  path: [number, number][];
+}
+
+/** Mirrors io.avian.common.model.Track: one tagged bird's path on its current leg. */
 export interface Track {
   tagId: string;
   species: string;
   /** Every fix counted for this tag (exactly once). */
   fixes: number;
-  /** [lon, lat, fixedAtMs], oldest first, at most 120. */
+  /** [lon, lat, fixedAtMs], oldest first, at most 120 (older ones thinned out). */
   points: [number, number, number][];
+  /** The current leg's predicted route, if the bird has one. */
+  plan?: RoutePlan;
+}
+
+/** Mirrors io.avian.common.model.Zone: a polygon (ring) or a circle (lon, lat, radiusKm). */
+export interface ZoneRecord {
+  zoneId: string;
+  kind: "flyway" | "hpai" | "sanctuary";
+  name: string;
+  ring?: [number, number][];
+  lon?: number;
+  lat?: number;
+  radiusKm?: number;
+  createdAtMs: number;
 }
 
 export interface Diff {
@@ -71,6 +96,8 @@ export interface Diff {
   effortDeletes: string[];
   trackUpserts?: Track[];
   trackDeletes?: string[];
+  zoneUpserts?: ZoneRecord[];
+  zoneDeletes?: string[];
 }
 
 export interface HistoricalMap {

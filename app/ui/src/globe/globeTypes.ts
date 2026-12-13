@@ -4,7 +4,8 @@ import type { Metric, Track } from "../data/types";
 import type { Zone } from "../data/zones";
 import type { RendererInfo } from "./renderer";
 
-export type Detail = "auto" | "low" | "full";
+/** Globe rendering: WebGL picked automatically, low or full detail, or CPU only (no WebGL). */
+export type Detail = "auto" | "low" | "full" | "cpu";
 
 export interface Profile {
   name: "low" | "full";
@@ -14,7 +15,6 @@ export interface Profile {
   maxHexes: number;
   trackPoints: number;
   rebuildMs: number;
-  extrudeZones: boolean;
   oit: boolean;
   labels: boolean;
 }
@@ -31,7 +31,7 @@ export interface Layers {
 /** What the globe reports once a second, for the panel. */
 export interface GlobeInfo {
   renderer: RendererInfo;
-  profile: Profile["name"];
+  profile: Profile["name"] | "cpu";
   hexes: number;
   tracks: number;
   lastFrameMs: number | null;
@@ -49,4 +49,6 @@ export interface GlobeProps {
   /** Only this species' tracks (the map's species filter), or all. */
   species: string | null;
   onInfo: (info: GlobeInfo) => void;
+  /** Switch to the CPU renderer (offered when the browser has no WebGL). */
+  onUseCpu?: () => void;
 }
