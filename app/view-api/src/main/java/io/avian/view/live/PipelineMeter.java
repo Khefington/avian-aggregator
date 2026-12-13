@@ -25,18 +25,15 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Two numbers for "are we keeping up?", computed on the server on a fixed cadence:
- *
- * <ul>
- *   <li><b>processed per second</b>: growth of the counted sightings on this replica, sampled every
+ * processed per second: growth of the counted sightings on this replica, sampled every
  *       second and averaged over 5 s. Kafka hands committed data to read_committed consumers in
  *       bursts (one per aggregator commit), so a browser-side rate between arbitrary messages swung
  *       from 0 to 3× the truth; this one is steady when the input is.
- *   <li><b>backlog</b>: sighting records in Kafka that the aggregator has not processed yet, i.e. its
- *       consumer-group lag on {@code avian.sightings.raw} (last stable offset minus committed
- *       offset, summed over partitions). It is the same figure {@code kafka-consumer-groups.sh
- *       --describe} reports. While transactions are in flight it also includes their commit
+ * backlog: sighting records in Kafka that the aggregator has not processed yet, i.e. its
+ *       consumer-group lag on avian.sightings.raw (last stable offset minus committed
+ *       offset, summed over partitions). It is the same figure kafka-consumer-groups.sh
+ *       reports. While transactions are in flight it also includes their commit
  *       markers (at most one per partition per transaction), so it reads 0 exactly when idle.
- * </ul>
  */
 public final class PipelineMeter implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(PipelineMeter.class);

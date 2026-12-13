@@ -10,9 +10,9 @@ import org.rocksdb.RocksDB;
 import org.rocksdb.WriteBufferManager;
 
 /**
- * Caps RocksDB's native (off-heap) memory for the whole process.
+ * Caps RocksDB's native memory for the whole process.
  *
- * <p>By default every store instance gets its own block cache and write buffers. With 2 counters x
+ * By default every store instance gets its own block cache and write buffers. With 2 counters x
  * 3 stores x up to 12 partitions, plus standbys, that's dozens of instances, enough native memory
  * to get the container OOM-killed under its limit. Here all instances share one LRU cache, and the
  * memtables are charged against that same cache, as the Kafka Streams memory-management guide
@@ -49,6 +49,6 @@ public final class BoundedRocksDb implements RocksDBConfigSetter {
 
   @Override
   public void close(String storeName, Options options) {
-    // The cache and write-buffer manager are shared by every store: never close them here.
+    // Intentionally empty
   }
 }

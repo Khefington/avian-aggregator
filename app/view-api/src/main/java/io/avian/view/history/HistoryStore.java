@@ -28,12 +28,11 @@ import org.slf4j.LoggerFactory;
 /**
  * 24 hours of map history, by arrival time, in an embedded DuckDB database.
  *
- * <p>The aggregator writes 10-second bucket <em>deltas</em> to {@code avian.history} inside its
- * exactly-once transactions. This store reads them with {@code read_committed} and sums them per
- * (generation, bucket, cell, species) ({@link HistoryWriter}); {@link HistoryQueries} answers "the
- * map at time T" and the scrubber's timeline.
+ * The aggregator writes 10-second bucket deltas to avian.history inside its
+ * exactly-once transactions. This store reads them with read_committed and sums them per
+ * generation, bucket, cell, species;
  *
- * <p>Each view replica rebuilds its own copy from the topic at startup (the topic keeps 25 hours),
+ * Each view replica rebuilds its own copy from the topic at startup (the topic keeps 25 hours),
  * like the live map. Clears are kept as markers, so scrubbing back past a Clear shows the old,
  * archived map. A Clear that retains species writes CARRY records: the retained totals the new
  * generation starts from, so the map at any time in it is "carried + buckets so far".

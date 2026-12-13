@@ -28,17 +28,11 @@ import org.slf4j.LoggerFactory;
 /**
  * Turns files in the inbox into Kafka records, exactly once.
  *
- * <p>Per source, new files land in {@code {inboxRoot}/{subdirectory}/} (written as *.tmp, then
- * renamed). A replica <b>claims</b> one with an atomic rename into {@code processing/{instanceId}/}
- * (see {@link ClaimName}); only one replica can win. {@link FileProcessor} then <b>commits</b> it
+ * Per source, new files land in configured directory. A replica claims
+ * one with an atomic rename. Only one replica can win. FileProcessor then commits it
  * chunk by chunk, each chunk in one transaction with its ledger record, so after a crash the file
- * <b>resumes</b> where the ledger says. Finished files go to {@code processed/}, unreadable ones to
- * {@code failed/}, rejected lines to {@code rejects/} ({@link InboxOutcomes}).
- *
- * <p>Every record carries the reset generation its file was claimed under. When a Clear arrives,
- * {@link InboxResetHandler} moves what was claimed or waiting before it to {@code discarded/} (or
- * keeps the rows of species the Clear retained) before anything new is claimed. The aggregator
- * independently drops stale generations, which covers the window before this ingester notices.
+ * resumes where the ledger says. Finished files go to processed, unreadable ones to
+ * failed, rejected lines to rejects.
  */
 public final class FileIngester implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(FileIngester.class);

@@ -22,9 +22,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * In-memory view of {@code avian.ingest.ledger}: how far each claimed file has been committed.
+ * In-memory view of avian.ingest.ledger: how far each claimed file has been committed.
  *
- * <p>The ledger is written inside the same Kafka transaction as the sightings, so "the ledger says
+ * The ledger is written inside the same Kafka transaction as the sightings, so "the ledger says
  * line N is committed" and "sightings 1..N are in the topic" are always both true or both false.
  * That is what makes a crash mid-file safe: on restart we resume after line N.
  */
@@ -47,7 +47,7 @@ public final class IngestLedger {
 
   /**
    * Reads the ledger topic from the beginning up to its last stable offset. Must run after the
-   * transactional producer's {@code initTransactions()}, which aborts any transaction a previous
+   * transactional producer's initTransactions(), which aborts any transaction a previous
    * incarnation of this instance left open; otherwise the read could stall behind it.
    */
   public static IngestLedger load(KafkaSettings settings, Duration timeout) {

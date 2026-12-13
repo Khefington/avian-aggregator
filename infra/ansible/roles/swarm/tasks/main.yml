@@ -1,3 +1,4 @@
+---
 # Forms a 3-manager Swarm (idempotent) and applies the placement labels the stack uses.
 
 - name: Pick the first manager and this node's advertise address
@@ -118,8 +119,7 @@
 
 - name: Move the swarm to this node's new address (keeps services, networks and labels)
   ansible.builtin.command:
-    argv: [docker, swarm, init, --force-new-cluster, --advertise-addr, "{{ swarm_addr }}",
-           --listen-addr, "0.0.0.0:2377"]
+    argv: [docker, swarm, init, --force-new-cluster, --advertise-addr, "{{ swarm_addr }}", --listen-addr, "0.0.0.0:2377"]
   changed_when: true
   when: swarm_action == 'readdress'
 
@@ -144,8 +144,17 @@
 
 - name: Join the other managers
   ansible.builtin.command:
-    argv: [docker, swarm, join, --token, "{{ swarm_token.stdout }}", --advertise-addr, "{{ swarm_addr }}",
-           --listen-addr, "0.0.0.0:2377", "{{ hostvars[swarm_first].swarm_addr }}:2377"]
+    argv:
+      - docker
+      - swarm
+      - join
+      - --token
+      - "{{ swarm_token.stdout }}"
+      - --advertise-addr
+      - "{{ swarm_addr }}"
+      - --listen-addr
+      - "0.0.0.0:2377"
+      - "{{ hostvars[swarm_first].swarm_addr }}:2377"
   changed_when: true
   when: swarm_action == 'join'
 

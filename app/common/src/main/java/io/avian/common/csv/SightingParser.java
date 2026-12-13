@@ -13,10 +13,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Turns a CSV row into a {@link Sighting} or a rejection reason.
+ * Turns a CSV row into a Sighting or a rejection reason.
  *
- * <p>Required columns: {@code species, latitude, longitude}. Optional: {@code sighting_id,
- * observed_at} (ISO-8601), {@code count} (default 1), {@code observer_id}.
+ * Required columns: species, latitude, longitude
  */
 public final class SightingParser {
 

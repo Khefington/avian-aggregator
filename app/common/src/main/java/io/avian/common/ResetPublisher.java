@@ -18,11 +18,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Publishes a reset: one RESET marker into <em>every</em> partition of every resettable input
+ * Publishes a reset: one RESET marker into every partition of every resettable input
  * (sightings, effort, tracks) plus the control record, all in one Kafka transaction. Either every
  * partition gets the marker or none does, so a reset can never half-apply.
  *
- * <p>Used by the view (the Clear button) and the scenario player (auto-reset). Each caller has its
+ * Used by the view (the Clear button) and the scenario player (auto-reset). Each caller has its
  * own stable transactional id, so a restarted caller fences its previous incarnation.
  */
 public final class ResetPublisher implements AutoCloseable {

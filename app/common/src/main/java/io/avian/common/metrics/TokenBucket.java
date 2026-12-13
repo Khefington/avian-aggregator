@@ -3,12 +3,7 @@ package io.avian.common.metrics;
 import java.util.function.LongSupplier;
 
 /**
- * Rate limiter for the scenario player: {@link #take()} returns how many messages may be sent now.
- *
- * <p>Runs on a monotonic clock ({@link System#nanoTime()} by default). The 0.3.0 version used the
- * wall clock, and a 1 ms backwards step (routine on WSL2 and VMs) made the token count negative,
- * which surfaced as {@code IllegalArgumentException: Illegal Capacity: -19} and stopped the run.
- * Time is still guarded here so an injected or misbehaving clock can never yield a negative count.
+ * Rate limiter for the scenario player: returns how many messages may be sent now.
  */
 public final class TokenBucket {
   private final double ratePerSecond;

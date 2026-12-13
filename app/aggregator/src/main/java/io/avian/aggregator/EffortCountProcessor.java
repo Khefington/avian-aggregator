@@ -9,11 +9,11 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.apache.kafka.streams.processor.api.Record;
 
 /**
- * Sums observer effort (checklists, minutes) per H3 cell, with the same exactly-once, reset and
+ * Sums metrics per H3 cell, with the same exactly-once, reset and
  * history rules as sightings. Combined with sightings per cell, this gives "birds per hour of
  * looking", which corrects for observers clustering near cities.
  */
-final class EffortCountProcessor extends GenerationalCounter<EffortCount> {
+final class EffortCountProcessor extends AbstractGenerationalCounter<EffortCount> {
   static final String COUNTS_STORE = "effort-counts";
   static final String RESET_STORE = "effort-reset-chain";
   static final String PENDING_STORE = "effort-history-pending";

@@ -1,3 +1,4 @@
+---
 # Stands up Avian Aggregator from scratch on 3 nodes:
 #   ansible-playbook site.yml
 #

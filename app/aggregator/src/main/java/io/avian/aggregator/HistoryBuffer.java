@@ -13,9 +13,7 @@ import org.apache.kafka.streams.state.KeyValueStore;
 
 /**
  * A counter's pending history: each count adds to a 10-second bucket delta (by arrival time), and
- * once a second the deltas are forwarded to {@code avian.history} and deleted. The pending store is
- * changelogged and the punctuation's output is part of the same exactly-once transaction, so after
- * a crash nothing is lost and nothing is sent twice.
+ * once a second the deltas are forwarded to {@code avian.history} and deleted. This preserves history
  */
 final class HistoryBuffer {
   private final ProcessorContext<String, Object> ctx;

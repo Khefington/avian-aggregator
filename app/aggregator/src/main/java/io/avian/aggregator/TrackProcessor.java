@@ -12,7 +12,7 @@ import org.apache.kafka.streams.processor.api.Record;
  * fixes are on one partition and one task. Same exactly-once, Clear and keep-species rules as the
  * counters: a Clear drops every track except those of kept species.
  */
-final class TrackProcessor extends GenerationalCounter<Track> {
+final class TrackProcessor extends AbstractGenerationalCounter<Track> {
   static final String TRACKS_STORE = "tracks";
   static final String RESET_STORE = "tracks-reset-chain";
   static final String AGG_SINK = "tracks-agg-sink";
@@ -35,11 +35,12 @@ final class TrackProcessor extends GenerationalCounter<Track> {
 
   @Override
   protected Track carry(String key, Track value, long newGen, long timestamp) {
-    return value; // unchanged, still on the aggregate topic: nothing to forward
+    // unchanged, still on the aggregate topic: nothing to forward
+    return value; 
   }
 
   @Override
-  protected void count(Record<String, RawEvent> record, RawEvent event, long gen, long bucketMs) {
+  protected void count(Record<String, RawEvent> msg, RawEvent event, long gen, long bucketMs) {
     Fix f = event.fix();
     if (f == null) {
       return;
@@ -48,6 +49,6 @@ final class TrackProcessor extends GenerationalCounter<Track> {
     Track updated = existing == null ? Track.first(f) : existing.plus(f);
     counts.put(f.tagId(), updated);
     COUNTED.incrementAndGet();
-    forwardTotal(f.tagId(), AggEvent.track(updated), record.timestamp());
+    forwardTotal(f.tagId(), AggEvent.track(updated), msg.timestamp());
   }
 }

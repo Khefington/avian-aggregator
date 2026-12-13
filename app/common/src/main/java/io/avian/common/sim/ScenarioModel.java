@@ -9,12 +9,12 @@ import java.util.UUID;
 /**
  * Seeded simulation of birders: who looks where, for how long, and what they see.
  *
- * <p>Observers cluster around cities (that's where people bird), but what they <em>see</em> per
+ * Observers cluster around cities (that's where people bird), but what they see per
  * hour follows each species' real-ish range. So the raw sightings map is biased toward cities,
  * while "birds per hour of looking" recovers the species ranges. That is the point of collecting
  * effort, and the demo makes it visible.
  *
- * <p>Coordinates are produced as the exact 5-decimal text that goes into the CSV, and everything
+ * Coordinates are produced as the exact 5-decimal text that goes into the CSV, and everything
  * downstream (file writer, direct-to-Kafka runner, test oracle) uses that same text. File and direct
  * modes therefore produce identical hexagon assignments for the same seed.
  */

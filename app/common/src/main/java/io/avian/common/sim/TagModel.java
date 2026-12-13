@@ -8,15 +8,10 @@ import java.util.SplittableRandom;
 /**
  * Simulated GPS-tagged birds migrating along the four North American flyways.
  *
- * <p>Each tag belongs to a migratory species and one flyway route (a polyline from the breeding
+ * Each tag belongs to a migratory species and one flyway route (a polyline from the breeding
  * grounds in the north to the wintering grounds in the south) and keeps a fixed offset from the
  * route's center line. Its position is a function of <em>time</em>: it shuttles south and north
  * along the route with a period of 30 to 60 minutes (migration, sped up for the demo).
- *
- * <p>A tag's identity (species, route, offset, phase) depends only on its number, never on the run's
- * seed, and its position only on the clock. So every generator, at any moment, continues the same
- * birds on the same paths: a test file, then the scenario player, then a restart all extend each
- * track smoothly. The seed only picks the small per-fix GPS jitter.
  */
 public final class TagModel {
 

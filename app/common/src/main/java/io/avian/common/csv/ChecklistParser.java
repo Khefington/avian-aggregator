@@ -11,10 +11,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Turns a checklist CSV row into a {@link Checklist} or a rejection reason.
+ * Turns a checklist CSV row into a Checklist msg or a rejection reason.
  *
- * <p>Required columns: {@code latitude, longitude, duration_minutes}. Optional:
- * {@code checklist_id, observer_id, started_at} (ISO-8601).
+ * Required columns: latitude, longitude, duration_minutes.
  */
 public final class ChecklistParser {
 

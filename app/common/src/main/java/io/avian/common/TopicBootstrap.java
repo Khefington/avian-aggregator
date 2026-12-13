@@ -17,8 +17,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Creates the application's topics if they are missing, and waits for the cluster to be reachable.
  *
- * <p>Docker Swarm ignores {@code depends_on}, so every service calls this at startup instead of
- * relying on start order. Creating a topic that already exists is a no-op, so it is safe for several
+ * Every service calls this at startup instead of relying on start order. 
+ * Creating a topic that already exists is a no-op, so it is safe for several
  * replicas to race here.
  */
 public final class TopicBootstrap {
@@ -41,7 +41,8 @@ public final class TopicBootstrap {
         ClientQuotas.apply(admin, settings);
         return;
       } catch (PartitionMismatch e) {
-        throw e; // configuration error: retrying can't fix it
+        // configuration error: retrying can't fix it
+        throw e;
       } catch (Exception e) {
         if (Instant.now().isAfter(deadline)) {
           throw new IllegalStateException(
@@ -85,9 +86,7 @@ public final class TopicBootstrap {
         // Never auto-fix: keys are hashed by partition count, so changing it on live topics would
         // split counts across partitions, and Kafka Streams' state no longer lines up.
         throw new PartitionMismatch("Topic " + e.getKey() + " has " + actual + " partitions but "
-            + "the configuration says " + settings.getPartitions() + ". The partition count is fixed "
-            + "when topics are created; to change it, start over with "
-            + "`ansible-playbook repartition.yml -e confirm_wipe=yes` (this deletes all data).");
+            + "the configuration says " + settings.getPartitions());
       }
     }
   }

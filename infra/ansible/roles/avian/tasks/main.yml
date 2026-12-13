@@ -1,3 +1,4 @@
+---
 # Loads the images on every node, prepares data directories, and deploys the stack.
 
 - name: Install directories
@@ -141,8 +142,7 @@
 - name: Test tools on the ingest node
   ansible.builtin.copy:
     # tools/ beside ansible/ in the offline bundle; app/tools/ in the repository.
-    src: "{{ lookup('ansible.builtin.first_found', [playbook_dir ~ '/../tools/loadtest.py',
-      playbook_dir ~ '/../../app/tools/loadtest.py']) }}"
+    src: "{{ lookup('ansible.builtin.first_found', [playbook_dir ~ '/../tools/loadtest.py', playbook_dir ~ '/../../app/tools/loadtest.py']) }}"
     dest: "{{ avian_install_dir }}/tools/loadtest.py"
     mode: "0755"
   when: avian_ingest | default(false) | bool

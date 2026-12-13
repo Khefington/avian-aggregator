@@ -1,3 +1,4 @@
+---
 # Defaults (lowest precedence). Override in inventory.ini, group_vars/all.yml or with -e.
 # ---------------------------------------------------------------- Docker Engine
 # preinstalled: only verify Docker works (most common in managed environments)
@@ -11,8 +12,8 @@ docker_install_method: preinstalled
 docker_version: "28.5.1"
 # preinstalled: fail (true) or only warn (false) when the running engine isn't docker_version.
 docker_require_version: false
-docker_repo_url: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"   # Debian/Ubuntu
-docker_rhel_repo_url: "https://download.docker.com/linux/rhel"                           # RHEL 8/9, Rocky, Alma
+docker_repo_url: "https://download.docker.com/linux/{{ ansible_distribution | lower }}" # Debian/Ubuntu
+docker_rhel_repo_url: "https://download.docker.com/linux/rhel" # RHEL 8/9, Rocky, Alma
 # RHEL ships podman/buildah/runc, which conflict with containerd.io; remove them before installing.
 docker_remove_conflicting: true
 # packages method: offline/docker-packages/el8, el9 (RHEL family) or ubuntu24 etc. (Debian family)

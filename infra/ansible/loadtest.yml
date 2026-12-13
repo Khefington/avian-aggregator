@@ -1,3 +1,4 @@
+---
 # Runs the acceptance tests on the ingest node, against the live stack:
 #   ansible-playbook loadtest.yml                         # all six scenarios (~12 min on 2 CPUs)
 #   ansible-playbook loadtest.yml -e scenario=clean -e count=100000
@@ -11,8 +12,8 @@
     scenario: all
     count: 30000
     deadline_s: 60
-    scenario_rate: 2000      # scenario-tool and autoreset: sightings/s (keep below what the box sustains)
-    autoreset_repeat: 4      # autoreset: extra runs with random Clear time and random kept species
+    scenario_rate: 2000 # scenario-tool and autoreset: sightings/s (keep below what the box sustains)
+    autoreset_repeat: 4 # autoreset: extra runs with random Clear time and random kept species
   tasks:
     - name: Run loadtest.py
       when: avian_ingest | default(false) | bool

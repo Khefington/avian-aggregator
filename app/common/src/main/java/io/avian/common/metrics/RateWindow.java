@@ -7,19 +7,16 @@ import java.util.function.LongSupplier;
 /**
  * Events per second over a sliding window, on a monotonic clock.
  *
- * <p>Kafka delivers committed data in bursts (one per transaction commit), so a rate computed
+ * Kafka delivers committed data in bursts (one per transaction commit), so a rate computed
  * between two arbitrary messages jumps from 0 to several times the true value. This averages over
- * a window instead, and does it the way counter rates are usually computed (as in Prometheus'
- * {@code rate()}): events after a base sample, divided by the time actually elapsed since that
- * sample. Dividing "events seen in the last 5 s" by a fixed 5 s instead is biased: with samples
- * about a second apart and a few ms of timer jitter, the window sometimes holds six of them, and the
- * readout averaged 13% high in a 3k/s run.
+ * a window instead, and does it the way counter rates are usually computed
  *
- * <p>Until a full window has elapsed the base is the start, so the rate is right from the first
+ * Until a full window has elapsed the base is the start, so the rate is right from the first
  * second instead of ramping up. When events stop, the base moves past them and the rate falls to 0.
  */
 public final class RateWindow {
-  private static final long MIN_SPAN_NANOS = 250_000_000L; // never divide by less: no start spikes
+  // never divide by less: no start spikes
+  private static final long MIN_SPAN_NANOS = 250_000_000L;
 
   private final long windowNanos;
   private final LongSupplier nanos;

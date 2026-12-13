@@ -8,8 +8,8 @@ import java.io.UncheckedIOException;
  * Snaps a latitude/longitude to an H3 hexagon. Aggregating raw coordinates would give one bucket per
  * sighting; hexagons give a stable grid where counts add up into a heat map.
  *
- * <p>Resolution 4 cells average about 1,770 km^2 (edge about 22 km), roughly 4,500 cells across the
- * continental US: detailed enough to show regional patterns, coarse enough to stay readable.
+ * 4 cells average about 1,770 km^2 (edge about 22 km), roughly 4,500 cells across the
+ * continental US
  */
 public final class H3Cells {
   private static final H3Core H3 = load();

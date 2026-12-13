@@ -11,14 +11,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Counts sightings per {@code h3cell|species}.
+ * Counts sightings per species.
  *
- * <p>One instance runs per input partition (a "task"). Because the raw topic is keyed by
- * {@code h3cell|species}, a task's store holds every count for the keys in its partition and no
- * other task touches them, so replicas need no locking. Under {@code exactly_once_v2}, the store
+ * One instance runs per input partition (a "task"). Because the raw topic is keyed by
+ * h3cell or species, a task's store holds every count for the keys in its partition and no
+ * other task touches them, so replicas need no locking. Under exactly once, the store
  * update, the output records and the input offset commit are one Kafka transaction.
  */
-final class SightingCountProcessor extends GenerationalCounter<CellCount> {
+final class SightingCountProcessor extends AbstractGenerationalCounter<CellCount> {
   private static final Logger LOG = LoggerFactory.getLogger(SightingCountProcessor.class);
 
   static final String COUNTS_STORE = "counts";

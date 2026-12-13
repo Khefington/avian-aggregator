@@ -8,10 +8,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Turns a telemetry CSV row into a {@link Fix} or a rejection reason.
+ * Turns a telemetry CSV row into a Fix msg or a rejection reason.
  *
- * <p>Required columns: {@code tag_id, species, latitude, longitude, timestamp} (ISO-8601 or epoch
- * millis). Fixes may be anywhere on Earth: tagged birds leave the US.
+ * Required columns: tag_id, species, latitude, longitude, timestamp. 
+ * Fixes may be anywhere on Earth: tagged birds leave the US.
  */
 public final class FixParser {
   public static final List<String> REQUIRED =

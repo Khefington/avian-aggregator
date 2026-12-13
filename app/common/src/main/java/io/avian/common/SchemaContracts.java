@@ -18,12 +18,11 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The message contract: one JSON Schema per topic value, registered in Confluent Schema Registry
- * under the usual {@code <topic>-value} subject with BACKWARD compatibility, so a change that would
+ * under the usual subject with BACKWARD compatibility, so a change that would
  * break existing readers is refused by the registry.
  *
- * <p>Records stay plain JSON on the wire (no Confluent framing), so every consumer, Kafka's CLI and
- * the Kafbat UI read them as-is. The schemas are checked against real serialized records in
- * {@code SchemaContractsTest}.
+ * Records stay plain JSON so every consumer, Kafka's CLI, and
+ * the Kafbat UI read them as-is.
  */
 public final class SchemaContracts {
   private static final Logger LOG = LoggerFactory.getLogger(SchemaContracts.class);

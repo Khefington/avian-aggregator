@@ -16,17 +16,7 @@ import org.apache.kafka.streams.Topology;
 import org.apache.kafka.streams.state.Stores;
 
 /**
- * Three independent sub-topologies, both partition-local (no repartitioning):
- *
- * <pre>
- *   avian.sightings.raw (key h3cell|species) -> sightings counter -> avian.sightings.agg
- *                                                                 -> avian.history
- *   avian.effort.raw    (key h3cell)         -> effort counter    -> avian.effort.agg
- *                                                                 -> avian.history
- *   avian.tracks.raw    (key tagId)          -> track builder     -> avian.tracks.agg
- * </pre>
- *
- * <p>Built with the Processor API so each counter can feed two sinks: totals and history. The
+ * Built with the Processor API so each counter can feed two sinks: totals and history. The
  * busy stores have caching on: repeated updates to a key between exactly-once commits become one
  * changelog write instead of one per record.
  */

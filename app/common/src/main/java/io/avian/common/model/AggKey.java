@@ -1,10 +1,10 @@
 package io.avian.common.model;
 
 /**
- * Builds the key {@code h3cell|species} used for partitioning and for the aggregate.
+ * Builds the key used for partitioning and for the aggregate.
  *
- * <p>Why this key: Kafka hashes the key to choose a partition. Putting the H3 cell first spreads one
- * popular species (an American Robin is everywhere) across all partitions, while every record that
+ * Kafka hashes the key to choose a partition. Putting the H3 cell first spreads one
+ * popular species across all partitions, while every record that
  * contributes to the same heat-map number still lands on the same partition, so exactly one
  * aggregator instance owns that number.
  */

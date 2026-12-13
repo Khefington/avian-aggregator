@@ -1,3 +1,4 @@
+---
 - name: Look for a snap-packaged Docker
   ansible.builtin.stat:
     path: /snap/bin/docker

@@ -22,9 +22,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * The live map (sightings per cell and species, effort per cell), held in memory by every view
  * replica.
  *
- * <p>Each aggregator replica only holds counts for its own partitions. Rather than querying every
- * replica, each view replica reads <em>all</em> partitions of the compacted aggregate topics
- * ({@link AggregateConsumer}), so every replica converges on identical state and a browser gets the
+ * Each aggregator replica only holds counts for its own partitions. Rather than querying every
+ * replica, each view replica reads all partitions of the compacted aggregate topics
+ * AggregateConsumer, so every replica converges on identical state and a browser gets the
  * same map whichever replica answers.
  */
 public final class AggregateView implements Managed {

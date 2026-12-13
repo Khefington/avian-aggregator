@@ -12,6 +12,8 @@ app/.dev/
 
 # Infra: local inventories, venv and offline artifacts
 .venv-ansible/
+.vscode/
+.github/
 infra/ansible/inventory.ini
 infra/ansible/inventory.lab-local.ini
 images/

@@ -10,13 +10,12 @@ import java.util.Set;
  * The resets seen so far, in log order, and the one rule every component uses to decide whether
  * data stamped with an older generation may still be counted.
  *
- * <p><b>Rule:</b> data stamped with generation {@code g} survives to the current generation only
- * if its species is retained by <em>every</em> reset after {@code g}. A full Clear anywhere in
- * between drops it. Data without a species (observer effort) never survives a reset.
- *
- * <p>The chain is ordered by the position of the markers in the log, not by their ids (two view
- * replicas can publish resets whose ids are out of order). It keeps the last {@link #MAX} markers;
- * data older than that is dropped, which is always the safe direction.
+ * Rule: data stamped with generation survives to the current generation only
+ * if its species is retained. A full Clear anywhere in
+ * between drops it.
+ * The chain is ordered by the position of the markers in the log, not by their ids (two view
+ * replicas can publish resets whose ids are out of order). It keeps the last markers,
+ * data older than that is dropped
  *
  * @param markers oldest first
  * @param truncated true once markers were dropped from the front (so generation 0 is unknown)
@@ -54,8 +53,7 @@ public record ResetChain(List<ResetMarker> markers, boolean truncated) {
   }
 
   /**
-   * Species retained by every reset after generation {@code gen}: what data stamped with
-   * {@code gen} may still be counted as. Returns null when everything stamped {@code gen} is
+   * Species retained by every reset after generation. Returns null when everything stamped is
    * current (no reset since), and an empty set when nothing survives.
    */
   public Set<String> survivingSince(long gen) {
@@ -77,7 +75,8 @@ public record ResetChain(List<ResetMarker> markers, boolean truncated) {
         }
       }
       if (start < 0) {
-        return Set.of(); // unknown or newer than anything seen here: never count it
+        // unknown or newer than anything seen here: never count it
+        return Set.of();
       }
     }
     Set<String> keep = null;

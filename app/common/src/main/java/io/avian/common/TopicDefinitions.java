@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import org.apache.kafka.clients.admin.NewTopic;
 
-/** The application's topics and their settings, as created by {@link TopicBootstrap}. */
+/** The application's topics and their settings, as created by TopicBootstrap. */
 public final class TopicDefinitions {
   private static final String SEVEN_DAYS_MS = String.valueOf(Duration.ofDays(7).toMillis());
 

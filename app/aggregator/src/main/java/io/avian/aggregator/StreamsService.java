@@ -28,32 +28,33 @@ public final class StreamsService implements Managed {
   }
 
   static Properties streamsProps(AggregatorConfiguration cfg) {
-    Properties p = cfg.getKafka().baseProperties();
-    p.put(StreamsConfig.APPLICATION_ID_CONFIG, cfg.getApplicationId());
-    p.put(StreamsConfig.PROCESSING_GUARANTEE_CONFIG, StreamsConfig.EXACTLY_ONCE_V2);
-    p.put(StreamsConfig.REPLICATION_FACTOR_CONFIG, (int) cfg.getKafka().getReplicationFactor());
-    p.put(StreamsConfig.NUM_STANDBY_REPLICAS_CONFIG, cfg.getStandbyReplicas());
-    p.put(StreamsConfig.NUM_STREAM_THREADS_CONFIG, cfg.getStreamThreads());
-    p.put(StreamsConfig.COMMIT_INTERVAL_MS_CONFIG, cfg.getCommitIntervalMs());
-    p.put(StreamsConfig.STATE_DIR_CONFIG, cfg.getStateDir());
+    Properties properties = cfg.getKafka().baseProperties();
+    properties.put(StreamsConfig.APPLICATION_ID_CONFIG, cfg.getApplicationId());
+    properties.put(StreamsConfig.PROCESSING_GUARANTEE_CONFIG, StreamsConfig.EXACTLY_ONCE_V2);
+    properties.put(StreamsConfig.REPLICATION_FACTOR_CONFIG, (int) cfg.getKafka().getReplicationFactor());
+    properties.put(StreamsConfig.NUM_STANDBY_REPLICAS_CONFIG, cfg.getStandbyReplicas());
+    properties.put(StreamsConfig.NUM_STREAM_THREADS_CONFIG, cfg.getStreamThreads());
+    properties.put(StreamsConfig.COMMIT_INTERVAL_MS_CONFIG, cfg.getCommitIntervalMs());
+    properties.put(StreamsConfig.STATE_DIR_CONFIG, cfg.getStateDir());
     // One bounded, shared RocksDB cache per process (see BoundedRocksDb): predictable native memory.
-    p.put(StreamsConfig.ROCKSDB_CONFIG_SETTER_CLASS_CONFIG, BoundedRocksDb.class.getName());
+    properties.put(StreamsConfig.ROCKSDB_CONFIG_SETTER_CLASS_CONFIG, BoundedRocksDb.class.getName());
     // The cache coalesces changelog writes per key between EOS commits; output is still per record.
-    p.put(StreamsConfig.STATESTORE_CACHE_MAX_BYTES_CONFIG, 8L * 1024 * 1024);
-    p.put(StreamsConfig.DESERIALIZATION_EXCEPTION_HANDLER_CLASS_CONFIG,
-        LogAndContinueExceptionHandler.class.getName()); // a malformed record must not halt counting
-    p.put(StreamsConfig.consumerPrefix(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG), "earliest");
+    properties.put(StreamsConfig.STATESTORE_CACHE_MAX_BYTES_CONFIG, 8L * 1024 * 1024);
+     // a malformed record must not halt counting
+    properties.put(StreamsConfig.DESERIALIZATION_EXCEPTION_HANDLER_CLASS_CONFIG,
+        LogAndContinueExceptionHandler.class.getName());
+    properties.put(StreamsConfig.consumerPrefix(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG), "earliest");
     // Detect a dead replica in ~10 s instead of the 45 s default, so failover fits the demo budget.
-    p.put(StreamsConfig.consumerPrefix(ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG), 10_000);
-    p.put(StreamsConfig.consumerPrefix(ConsumerConfig.HEARTBEAT_INTERVAL_MS_CONFIG), 2_000);
-    p.put(StreamsConfig.producerPrefix(ProducerConfig.LINGER_MS_CONFIG), 5);
-    p.put(StreamsConfig.producerPrefix(ProducerConfig.COMPRESSION_TYPE_CONFIG), "lz4");
+    properties.put(StreamsConfig.consumerPrefix(ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG), 10_000);
+    properties.put(StreamsConfig.consumerPrefix(ConsumerConfig.HEARTBEAT_INTERVAL_MS_CONFIG), 2_000);
+    properties.put(StreamsConfig.producerPrefix(ProducerConfig.LINGER_MS_CONFIG), 5);
+    properties.put(StreamsConfig.producerPrefix(ProducerConfig.COMPRESSION_TYPE_CONFIG), "lz4");
     // Internal changelog topics inherit min ISR so a single broker loss can't lose state.
-    p.put(StreamsConfig.topicPrefix("min.insync.replicas"),
+    properties.put(StreamsConfig.topicPrefix("min.insync.replicas"),
         String.valueOf(cfg.getKafka().getMinInsyncReplicas()));
-    p.putAll(cfg.getKafka().getClientOverrides());
-    p.putAll(cfg.getStreamsOverrides());
-    return p;
+    properties.putAll(cfg.getKafka().getClientOverrides());
+    properties.putAll(cfg.getStreamsOverrides());
+    return properties;
   }
 
   @Override

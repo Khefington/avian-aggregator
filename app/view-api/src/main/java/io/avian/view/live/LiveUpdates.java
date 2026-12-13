@@ -23,8 +23,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Pushes the shared state to every connected browser over Server-Sent Events.
  *
- * <p>A new client first receives a full {@code snapshot}, then a {@code diff} every
- * {@code broadcastIntervalMs} containing the latest value of each key that changed. Diffs carry
+ * A new client first receives a full snapshot, then a diff every
+ * interval containing the latest value of each key that changed. Diffs carry
  * absolute values, not increments, so a client that misses or repeats one still converges. After a
  * reset (or a very large change) everyone gets a fresh snapshot instead.
  */

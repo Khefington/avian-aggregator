@@ -21,23 +21,19 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Shared machinery for anything the aggregator counts (sightings, effort):
- *
- * <ul>
- *   <li><b>Reset generations.</b> Data is counted if its {@code resetGen} is the last reset this
- *       partition processed, or if its species was retained by every reset since then (see
- *       {@link ResetChain}). A RESET marker clears every key that isn't retained (tombstones
+ * Reset generations. Data is counted if its resetGen is the last reset this
+ *       partition processed, or if its species was retained by every reset.
+ * A RESET marker clears every key that isn't retained (tombstones
  *       downstream), carries retained keys into the new generation, and moves the partition on.
- *   <li><b>History.</b> Each count also adds to a pending 10-second bucket delta, sent to
- *       {@code avian.history} once a second ({@link HistoryBuffer}).
- * </ul>
+ * History. Each count also adds to a pending 10-second bucket delta, sent to
+ *       avian.history once a second.
  *
- * <p>Two children (sink names are global in a topology, so each counter gets its own): the
  * aggregate sink gets current totals, the history sink gets bucket deltas and reset markers.
  *
  * @param <V> aggregate value stored per key
  */
-abstract class GenerationalCounter<V> implements Processor<String, RawEvent, String, Object> {
-  private static final Logger LOG = LoggerFactory.getLogger(GenerationalCounter.class);
+abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEvent, String, Object> {
+  private static final Logger LOG = LoggerFactory.getLogger(AbstractGenerationalCounter.class);
 
   static final long BUCKET_MS = 10_000;
   private static final String CHAIN = "chain";
@@ -56,11 +52,12 @@ abstract class GenerationalCounter<V> implements Processor<String, RawEvent, Str
   protected ProcessorContext<String, Object> ctx;
   protected KeyValueStore<String, V> counts;
   private KeyValueStore<String, ResetChain> generation;
-  private ResetChain chain; // cached copy of the store entry
+  // cached copy of the store entry
+  private ResetChain chain;
   private int unknownGenWarnings;
   private HistoryBuffer history;
 
-  GenerationalCounter(String countsStore, String generationStore, String pendingStore,
+  AbstractGenerationalCounter(String countsStore, String generationStore, String pendingStore,
       String aggChild, String historyChild) {
     this.countsStore = countsStore;
     this.generationStore = generationStore;
@@ -85,20 +82,20 @@ abstract class GenerationalCounter<V> implements Processor<String, RawEvent, Str
   }
 
   @Override
-  public void process(Record<String, RawEvent> record) {
-    RawEvent event = record.value();
+  public void process(Record<String, RawEvent> msg) {
+    RawEvent event = msg.value();
     if (event == null || event.type() == null) {
       return;
     }
     if (event.type() == RawEventType.RESET) {
-      reset(record, event.reset());
+      reset(msg, event.reset());
       return;
     }
     if (event.resetGen() != chain.current()) {
       if (!chain.accepts(event.resetGen(), speciesOf(event))) {
-        if (chain.markers().isEmpty() && event.resetGen() != 0 && unknownGenWarnings++ < 3) {
-          LOG.warn("{}: data stamped with reset {} but this partition has seen no reset. After "
-              + "upgrading from 0.3.x, press Clear once to align generations.", countsStore,
+        if (chain.markers().isEmpty() && event.resetGen() != 0 && unknownGenWarnings + 1 < 3) {
+          LOG.warn("{}: data stamped with reset {} but this partition has seen no reset.",
+              countsStore,
               event.resetGen());
         }
         DROPPED_PRE_RESET.incrementAndGet();
@@ -106,7 +103,7 @@ abstract class GenerationalCounter<V> implements Processor<String, RawEvent, Str
       }
       RETAINED_IN_FLIGHT.incrementAndGet();
     }
-    count(record, event, chain.current(), record.timestamp() - record.timestamp() % BUCKET_MS);
+    count(msg, event, chain.current(), msg.timestamp() - msg.timestamp() % BUCKET_MS);
   }
 
   /** The species a data record belongs to, for retain decisions; null if it has none (effort). */
@@ -122,7 +119,7 @@ abstract class GenerationalCounter<V> implements Processor<String, RawEvent, Str
   protected abstract V carry(String key, V value, long newGen, long timestamp);
 
   /** Update totals for one data record and call {@link #addHistory}. */
-  protected abstract void count(Record<String, RawEvent> record, RawEvent event, long gen,
+  protected abstract void count(Record<String, RawEvent> msg, RawEvent event, long gen,
       long bucketMs);
 
   /** Merge a delta into the pending history bucket identified by {@code delta.key()}. */
@@ -139,28 +136,29 @@ abstract class GenerationalCounter<V> implements Processor<String, RawEvent, Str
     history.forward(e, timestamp);
   }
 
-  private void reset(Record<String, RawEvent> record, ResetMarker marker) {
+  private void reset(Record<String, RawEvent> msg, ResetMarker marker) {
     long resetId = marker.resetId();
     if (resetId == chain.current()) {
-      return; // already applied (the marker is idempotent)
+      return;
     }
-    history.flush(); // deltas of the old generation belong to its history: send them first
+    // deltas of the old generation belong to its history: send them first
+    history.flush();
     List<KeyValue<String, V>> all = new ArrayList<>();
     try (KeyValueIterator<String, V> it = counts.all()) {
       it.forEachRemaining(all::add);
     }
     // The new generation's start marker goes first, so history readers see it before any carry.
-    HistoryEvent start = HistoryEvent.reset(resetId, record.timestamp());
-    forwardHistory(start, record.timestamp());
+    HistoryEvent start = HistoryEvent.reset(resetId, msg.timestamp());
+    forwardHistory(start, msg.timestamp());
     int cleared = 0;
     int carried = 0;
     for (KeyValue<String, V> kv : all) {
       if (marker.retains(speciesOf(kv.key, kv.value))) {
-        counts.put(kv.key, carry(kv.key, kv.value, resetId, record.timestamp()));
+        counts.put(kv.key, carry(kv.key, kv.value, resetId, msg.timestamp()));
         carried++;
       } else {
         counts.delete(kv.key);
-        ctx.forward(new Record<>(kv.key, null, record.timestamp()), aggChild); // tombstone
+        ctx.forward(new Record<>(kv.key, null, msg.timestamp()), aggChild); // tombstone
         cleared++;
       }
     }
@@ -168,7 +166,7 @@ abstract class GenerationalCounter<V> implements Processor<String, RawEvent, Str
     generation.put(CHAIN, chain);
     int partition = ctx.recordMetadata().map(RecordMetadata::partition).orElse(-1);
     ctx.forward(new Record<>(AggEvent.resetKey(partition),
-        AggEvent.reset(resetId, partition, cleared), record.timestamp()), aggChild);
+        AggEvent.reset(resetId, partition, cleared), msg.timestamp()), aggChild);
     LOG.info("{} partition {}: reset {} cleared {} key(s), kept {} of retained species {}",
         countsStore, partition, resetId, cleared, carried, marker.retainSpecies());
   }

@@ -1,3 +1,4 @@
+---
 # Start over with a different partition count (or replication factor). DELETES ALL KAFKA DATA:
 # every count, the history and the tracks. The inbox and its processed/ files are kept.
 #

@@ -20,18 +20,11 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Plays a simulated birding scenario at a chosen rate, in one of two ways:
+ * KAFKA: straight into the raw topics, one transaction every 100 ms, stamped with the
+ *       current reset generation.
+ * FILES: one file per kind into the inbox every second, through the normal file path,
+ * so its extra latency is visible next to KAFKA mode.
  *
- * <ul>
- *   <li><b>KAFKA</b>: straight into the raw topics, one transaction every 100 ms, stamped with the
- *       current reset generation ({@link ScenarioKafkaSender}).
- *   <li><b>FILES</b>: one file per kind into the inbox every second, through the normal file path
- *       ({@link ScenarioFileWriter}), so its extra latency is visible next to KAFKA mode.
- * </ul>
- *
- * <p>The rate is a token bucket driven by real elapsed time. If the machine can't keep up, the
- * achieved "sent per second" falls below the target instead of the runner silently queueing work.
- * Optionally the run Clears the map itself ({@link AutoResetter}), and {@link ScenarioOracle} keeps
- * what the map must show at the end.
  */
 public final class ScenarioRunner implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(ScenarioRunner.class);

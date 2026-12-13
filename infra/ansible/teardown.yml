@@ -1,3 +1,4 @@
+---
 # Removes the stack. Data stays unless you ask:
 #   ansible-playbook teardown.yml                    # stop and remove services
 #   ansible-playbook teardown.yml -e wipe_data=true  # also delete Kafka data and the inbox
@@ -9,7 +10,7 @@
   vars:
     wipe_data: false
   tasks:
-    - name: Remove the stack  # noqa: run-once[task] (linear strategy)
+    - name: Remove the stack # noqa: run-once[task] (linear strategy)
       ansible.builtin.command: "docker stack rm {{ avian_stack_name }}"
       register: teardown_rm
       changed_when: "'Removing' in teardown_rm.stdout"

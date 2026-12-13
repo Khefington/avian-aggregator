@@ -24,7 +24,7 @@ public class AggregatorConfiguration extends Configuration {
 
   @Min(1) private int streamThreads = 1;
 
-  /** EOS commit interval. Lower is fresher; higher means fewer transactions and more throughput. */
+  /** Commit interval. Lower is fresher; higher means fewer transactions and more throughput. */
   @Min(10) private long commitIntervalMs = 500;
 
   private Map<String, String> streamsOverrides = new HashMap<>();

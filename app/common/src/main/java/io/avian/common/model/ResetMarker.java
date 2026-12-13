@@ -8,14 +8,9 @@ import java.util.TreeSet;
 /**
  * A request to return the app to "no sightings reported", optionally keeping some species.
  *
- * <p>The marker is written to <em>every</em> partition of every resettable raw topic in one
+ * The marker is written to every partition of every resettable raw topic in one
  * transaction. Each aggregator task clears its state when the marker reaches it, so the cut is
- * defined by the marker's position in each partition, not by any clock. {@code resetId} is the
- * request time in epoch millis: a human-readable label, not an ordering mechanism.
- *
- * @param retainSpecies species the Clear does not touch: their counts, history, tracks and any of
- *     their data still in flight carry on as if no Clear happened. Empty or null means clear all.
- *     Observer effort is never retained (it is per cell, not per species).
+ * defined by the marker's position in each partition, not by any clock.
  */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 public record ResetMarker(long resetId, String requestedBy, int partitionCount,
