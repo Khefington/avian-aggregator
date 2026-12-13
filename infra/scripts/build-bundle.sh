@@ -11,7 +11,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."   # the repository root
-VERSION="${VERSION:-0.4.1}"
+VERSION="${VERSION:-0.5.0}"
 KAFKA_IMAGE="${KAFKA_IMAGE:-apache/kafka:4.3.2}"
 APP_IMAGE="${APP_IMAGE:-avian-aggregator/app:${VERSION}}"
 # Optional services (Schema Registry, Kafbat UI). Keep in step with roles/avian_common/defaults.

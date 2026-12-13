@@ -2,6 +2,7 @@ import type { LiveState } from "../data/useLiveState";
 import type { Totals } from "../data/types";
 import { ClearDialog } from "../panels/ClearDialog";
 import { fmt, fmtRate } from "./format";
+import { ResourceStats } from "./ResourceStats";
 
 interface Props {
   live: LiveState;
@@ -64,6 +65,7 @@ export function AppHeader({ live, totals, speciesCount, viewing, behind, sending
           </dd>
           {!viewing && behind && <small className="stat-sub warn">falling behind</small>}
         </div>
+        <ResourceStats r={live.resources} />
       </dl>
 
       <div className="actions">

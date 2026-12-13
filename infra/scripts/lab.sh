@@ -16,7 +16,7 @@ set -euo pipefail
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 cd "$(dirname "$SELF")/../.."
 ROOT="$PWD"   # the repository: app/ (what is built) and infra/ (how it is deployed)
-VERSION="0.4.1"
+VERSION="0.5.0"
 APP_IMAGE="avian-aggregator/app:${VERSION}"
 KAFKA_IMAGE="apache/kafka:4.3.2"
 VENV="$ROOT/.venv-ansible"

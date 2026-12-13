@@ -1,6 +1,8 @@
 import { ScreenSpaceEventHandler, ScreenSpaceEventType } from "@cesium/engine";
 import { useEffect, useState } from "react";
+import { hexName } from "../map/hexName";
 import { useCesium } from "./cesiumContext";
+import { trackText } from "./trackText";
 
 /** Click a hexagon, a track or a zone for a one-line description. */
 export function Picker() {
@@ -14,8 +16,8 @@ export function Picker() {
       const id = picked?.id;
       let text: string | null = null;
       if (id && typeof id === "object" && "kind" in id) {
-        if (id.kind === "hex") text = `Hexagon ${id.cell}: ${Math.round(id.value * 10) / 10} (${id.sightings} sightings)`;
-        if (id.kind === "track") text = `${id.tagId} · ${id.species} · ${id.fixes} fixes`;
+        if (id.kind === "hex") text = `Hexagon ${hexName(id.cell)}: ${Math.round(id.value * 10) / 10} (${id.sightings} sightings)`;
+        if (id.kind === "track") text = trackText(id);
       } else if (id && typeof id === "object" && "name" in id) {
         text = `${id.name}`;
       }

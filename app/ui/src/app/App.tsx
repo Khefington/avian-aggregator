@@ -1,42 +1,37 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { hexesOf, speciesBySightings, speciesTotalsOf } from "../data/aggregate";
 import { keyOf, MIN_EFFORT_MINUTES, type CellCount, type EffortCount, type Metric } from "../data/types";
 import { useFallingBehind } from "../data/useFallingBehind";
 import { useHistoricalMap } from "../data/useHistoricalMap";
 import { requestReset, useLiveState } from "../data/useLiveState";
 import { useScenario } from "../data/useScenario";
-import { fetchZones, type Zone } from "../data/zones";
-import type { Detail, Layers } from "../globe/globeTypes";
+import { zonesFrom } from "../data/zones";
 import { radarScale } from "../map/radar";
 import { Timeline } from "../map/Timeline";
-import { UsMap } from "../map/UsMap";
-import { GlobePanel, type GlobeStatus } from "../panels/GlobePanel";
+import { LayersPanel, type GlobeStatus } from "../panels/LayersPanel";
 import { ScenarioPanel } from "../panels/ScenarioPanel";
 import { AppHeader } from "./AppHeader";
+import { MapArea } from "./MapArea";
 import { MapToolbar } from "./MapToolbar";
-import { loadPref, savePref } from "./prefs";
+import { Sidebar } from "./Sidebar";
 import { SpeciesList } from "./SpeciesList";
 import { StatusBanners } from "./StatusBanners";
-
-// The globe (Cesium) is its own chunk: it downloads only when someone opens the 3D view.
-const Globe = lazy(() => import("../globe/Globe"));
+import { useViewPrefs } from "./useViewPrefs";
 
 /** The page: live (or scrubbed) data in, the map or globe and the panels around it out. */
 export function App() {
   const live = useLiveState();
-  const [view3d, setView3d] = useState<boolean>(() => loadPref("avian.view3d", false));
-  const [layers, setLayersState] = useState<Layers>(() => loadPref("avian.layers",
-    { hexes: true, tracks: true, flyway: true, hpai: true, sanctuary: true }));
-  const [detail, setDetailState] = useState<Detail>(() => loadPref("avian.detail", "auto" as Detail));
-  const [zones, setZones] = useState<Zone[]>([]);
+  const prefs = useViewPrefs();
+  const [expanded, setExpanded] = useState(false);
   const [globeStatus, setGlobeStatus] = useState<GlobeStatus | null>(null);
-  const setLayers = (l: Layers) => { setLayersState(l); savePref("avian.layers", l); };
-  const setDetail = (d: Detail) => { setDetailState(d); savePref("avian.detail", d); };
-  const toggle3d = (on: boolean) => { setView3d(on); savePref("avian.view3d", on); };
   const onGlobeInfo = useCallback((i: GlobeStatus) => setGlobeStatus(i), []);
+  const zones = useMemo(() => zonesFrom(live.zones.values()),
+    [live.zonesVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (view3d && !zones.length) fetchZones().then(setZones).catch(() => setZones([]));
-  }, [view3d, zones.length]);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setExpanded(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const scenario = useScenario();
   const behind = useFallingBehind(live.pipeline);
   const [metric, setMetric] = useState<Metric>("sightings");
@@ -93,11 +88,21 @@ export function App() {
       <StatusBanners reset={live.reset} resetError={resetError} historyAt={historyAt}
         history={history} onBackToLive={() => setHistoryAt(null)} />
 
-      <main>
+      <main className={expanded ? "expanded" : undefined}>
+        <Sidebar tab={prefs.tab} onTab={prefs.setTab} panels={{
+          birds: <SpeciesList speciesTotals={speciesTotals} metric={metric} species={species}
+            onSpecies={setSpecies} />,
+          scenario: <ScenarioPanel scenario={scenario} pipeline={live.pipeline} />,
+          layers: <LayersPanel zones={zones} hexes={hexes} layers={prefs.layers}
+            setLayers={prefs.setLayers} detail={prefs.detail} setDetail={prefs.setDetail}
+            status={prefs.view3d ? globeStatus : null} globeOpen={prefs.view3d}
+            onOpenGlobe={() => prefs.toggle3d(true)} />,
+        }} />
+
         <section className="map-panel">
           <MapToolbar metric={metric} onMetric={setMetric} species={species} onSpecies={setSpecies}
-            speciesTotals={speciesTotals} view3d={view3d} onView3d={toggle3d}
-            hexCount={hexes.length} />
+            speciesTotals={speciesTotals} view3d={prefs.view3d} onView3d={prefs.toggle3d}
+            hexCount={hexes.length} expanded={expanded} onExpand={setExpanded} />
           {metric === "perHour" && (
             <p className="metric-note">
               Birds counted divided by hours of looking in each hexagon (hexagons with at least
@@ -105,29 +110,12 @@ export function App() {
               this shows where the birds are.
             </p>
           )}
-          {view3d ? (
-            <div className="globe-wrap">
-              <Suspense fallback={<div className="globe-message">Loading the globe…</div>}>
-                <Globe hexes={hexes} steps={steps} metric={metric} tracks={live.tracks}
-                  tracksVersion={live.tracksVersion} zones={zones} layers={layers} detail={detail}
-                  species={species} onInfo={onGlobeInfo} />
-              </Suspense>
-            </div>
-          ) : (
-            <UsMap cells={hexes} metric={metric} steps={steps} speciesLabel={species ?? "all species"} />
-          )}
-          <Timeline selectedAt={historyAt} onSelect={setHistoryAt} />
+          <MapArea view3d={prefs.view3d} speciesLabel={species ?? "all species"} globe={{
+            hexes, steps, metric, tracks: live.tracks, tracksVersion: live.tracksVersion, zones,
+            layers: prefs.layers, detail: prefs.detail, species, onInfo: onGlobeInfo,
+            onUseCpu: () => prefs.setDetail("cpu") }} />
+          {!expanded && <Timeline selectedAt={historyAt} onSelect={setHistoryAt} />}
         </section>
-
-        <aside>
-          {view3d && (
-            <GlobePanel zones={zones} hexes={hexes} layers={layers} setLayers={setLayers}
-              detail={detail} setDetail={setDetail} status={globeStatus} />
-          )}
-          <ScenarioPanel scenario={scenario} pipeline={live.pipeline} />
-          <SpeciesList speciesTotals={speciesTotals} metric={metric} species={species}
-            onSpecies={setSpecies} />
-        </aside>
       </main>
     </div>
   );

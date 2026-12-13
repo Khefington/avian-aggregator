@@ -6,7 +6,7 @@
 
   <groupId>io.avian</groupId>
   <artifactId>avian-parent</artifactId>
-  <version>0.4.1</version>
+  <version>0.5.0</version>
   <packaging>pom</packaging>
   <name>Avian Aggregator :: Parent</name>
 

@@ -118,7 +118,7 @@ services:
       restart_policy: { condition: any, delay: 5s }
 
   ingest:
-    image: ${AVIAN_IMAGE:-avian-aggregator/app:0.4.1}
+    image: ${AVIAN_IMAGE:-avian-aggregator/app:0.5.0}
     command: ["ingest"]
     environment:
       <<: *app-env
@@ -129,6 +129,7 @@ services:
       # Slot is stable across restarts, so the transactional.id is too: that is what lets Kafka
       # fence a zombie copy and abort its half-finished transaction.
       INSTANCE_ID: "{{.Task.Slot}}"
+      NODE_NAME: "{{.Node.Hostname}}"   # which machine, for the CPU/memory figures
     volumes:
       - ${AVIAN_DATA_ROOT:-/srv/avian}/inbox:/data/inbox
     networks: [avian]
@@ -144,9 +145,11 @@ services:
       restart_policy: { condition: any, delay: 5s }
 
   aggregator:
-    image: ${AVIAN_IMAGE:-avian-aggregator/app:0.4.1}
+    image: ${AVIAN_IMAGE:-avian-aggregator/app:0.5.0}
     command: ["aggregator"]
     environment:
+      INSTANCE_ID: "{{.Task.Slot}}"
+      NODE_NAME: "{{.Node.Hostname}}"
       <<: *app-env
       STREAMS_STATE_DIR: /tmp/kafka-streams
       STREAMS_STANDBY_REPLICAS: "1"
@@ -169,11 +172,12 @@ services:
       restart_policy: { condition: any, delay: 5s }
 
   view:
-    image: ${AVIAN_IMAGE:-avian-aggregator/app:0.4.1}
+    image: ${AVIAN_IMAGE:-avian-aggregator/app:0.5.0}
     command: ["view"]
     environment:
       <<: *app-env
       INSTANCE_ID: "{{.Task.Slot}}"
+      NODE_NAME: "{{.Node.Hostname}}"   # which machine, for the CPU/memory figures
       INGEST_URL: http://ingest:8080
       # Heap gets half the container; the embedded history database (DuckDB) is native memory.
       JAVA_OPTS: "-XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError"

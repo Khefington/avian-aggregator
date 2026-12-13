@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import type { ResourceSummary } from "./resources";
 import { keyOf, type CellCount, type Diff, type EffortCount, type Pipeline, type ResetStatus,
-  type Snapshot, type Totals, type Track } from "./types";
+  type Snapshot, type Totals, type Track, type ZoneRecord } from "./types";
 
 export type Connection = "connecting" | "live" | "reconnecting";
 
@@ -11,6 +12,11 @@ export interface LiveState {
   tracks: Map<string, Track>;
   /** Bumped only when tracks change, so the globe redraws them only then. */
   tracksVersion: number;
+  /** Zones the scenario player published, by zone id. A Clear removes them all. */
+  zones: Map<string, ZoneRecord>;
+  zonesVersion: number;
+  /** CPU and memory of the services and their machines (null until the first sample). */
+  resources: ResourceSummary | null;
   totals: Totals;
   reset: ResetStatus;
   connection: Connection;
@@ -33,12 +39,16 @@ export function useLiveState(): LiveState {
   const cellsRef = useRef(new Map<string, CellCount>());
   const effortRef = useRef(new Map<string, EffortCount>());
   const tracksRef = useRef(new Map<string, Track>());
+  const zonesRef = useRef(new Map<string, ZoneRecord>());
   const dropped = useRef(false);
   const [state, setState] = useState<LiveState>({
     cells: cellsRef.current,
     effort: effortRef.current,
     tracks: tracksRef.current,
     tracksVersion: 0,
+    zones: zonesRef.current,
+    zonesVersion: 0,
+    resources: null,
     totals: EMPTY_TOTALS,
     reset: NO_RESET,
     connection: "connecting",
@@ -50,7 +60,8 @@ export function useLiveState(): LiveState {
   useEffect(() => {
     const es = new EventSource("/api/stream");
 
-    const publish = (totals: Totals, raw: ResetStatus, tracksChanged: boolean) => {
+    const publish = (totals: Totals, raw: ResetStatus, tracksChanged: boolean,
+      zonesChanged: boolean) => {
       const reset = { ...raw, complete: raw.resetId === 0 || raw.partitionsReset >= raw.partitionCount };
       setState((prev) => ({
         ...prev,
@@ -58,6 +69,8 @@ export function useLiveState(): LiveState {
         effort: effortRef.current,
         tracks: tracksRef.current,
         tracksVersion: prev.tracksVersion + (tracksChanged ? 1 : 0),
+        zones: zonesRef.current,
+        zonesVersion: prev.zonesVersion + (zonesChanged ? 1 : 0),
         totals,
         reset,
         connection: "live",
@@ -74,11 +87,12 @@ export function useLiveState(): LiveState {
       cellsRef.current = cells;
       effortRef.current = effort;
       tracksRef.current = new Map((snap.tracks ?? []).map((t) => [t.tagId, t]));
+      zonesRef.current = new Map((snap.zones ?? []).map((z) => [z.zoneId, z]));
       if (dropped.current) {
         dropped.current = false;
         setState((prev) => ({ ...prev, reconnects: prev.reconnects + 1 }));
       }
-      publish(snap.totals, snap.reset, true);
+      publish(snap.totals, snap.reset, true, true);
     });
 
     es.addEventListener("diff", (e) => {
@@ -102,12 +116,24 @@ export function useLiveState(): LiveState {
         for (const k of diff.trackDeletes ?? []) next.delete(k);
         tracksRef.current = next;
       }
-      publish(diff.totals, diff.reset, tracksChanged);
+      const zonesChanged = !!(diff.zoneUpserts?.length || diff.zoneDeletes?.length);
+      if (zonesChanged) {
+        const next = new Map(zonesRef.current);
+        for (const z of diff.zoneUpserts ?? []) next.set(z.zoneId, z);
+        for (const k of diff.zoneDeletes ?? []) next.delete(k);
+        zonesRef.current = next;
+      }
+      publish(diff.totals, diff.reset, tracksChanged, zonesChanged);
     });
 
     es.addEventListener("pipeline", (e) => {
       const pipeline = JSON.parse((e as MessageEvent).data) as Pipeline;
       setState((prev) => ({ ...prev, pipeline }));
+    });
+
+    es.addEventListener("resources", (e) => {
+      const resources = JSON.parse((e as MessageEvent).data) as ResourceSummary;
+      setState((prev) => ({ ...prev, resources }));
     });
 
     es.onerror = () => {

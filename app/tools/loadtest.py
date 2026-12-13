@@ -29,7 +29,7 @@ Scenarios
 Examples (Swarm node that hosts the inbox):
   tools/loadtest.py all --url http://localhost:8080 \\
       --inbox /srv/avian/inbox --generator-inbox /data/inbox \\
-      --generator "docker run --rm -u 10001 -v /srv/avian/inbox:/data/inbox avian-aggregator/app:0.4.1 loadgen" \\
+      --generator "docker run --rm -u 10001 -v /srv/avian/inbox:/data/inbox avian-aggregator/app:0.5.0 loadgen" \\
       --kill-cmd "docker kill \\$(docker ps -q -f name=avian_aggregator | head -n1)"
 """
 import argparse
@@ -106,29 +106,41 @@ def load_expected(path):
     return doc, oracle_comparable(doc)
 
 
+LIVE_LAYER_KEYS = ("track:", "route:", "zone:")
+
+
 def as_comparable(payload):
-    """Sightings per cell|species, effort per cell ("effort:"), and per tagged bird ("track:") the
-    number of fixes counted plus the time of its newest fix."""
+    """Sightings per cell|species, effort per cell ("effort:"), per tagged bird ("track:") the
+    number of fixes counted plus the time of its newest fix on the current leg, the start of the
+    bird's current route ("route:"), and every zone on the map ("zone:")."""
     out = {c["cell"] + "|" + c["species"]: (c["sightings"], c["birds"]) for c in payload["cells"]}
     for e in payload.get("effort", []):
         out["effort:" + e["cell"]] = (e["checklists"], e["minutes"])
     for t in payload.get("tracks") or []:
-        out["track:" + t["tagId"]] = (t["fixes"], int(max(p[2] for p in t["points"])))
+        newest = int(max(p[2] for p in t["points"])) if t["points"] else None
+        out["track:" + t["tagId"]] = (t["fixes"], newest)
+        if t.get("plan"):
+            out["route:" + t["tagId"]] = (t["plan"]["startMs"], 0)
+    for z in payload.get("zones") or []:
+        out["zone:" + z["zoneId"]] = (1, 0)
     return out
 
 
 def without_tracks(comparable):
-    """History is sightings and effort only; tracks are a live layer."""
-    return {k: v for k, v in comparable.items() if not k.startswith("track:")}
+    """History is sightings and effort only; tracks, routes and zones are live layers."""
+    return {k: v for k, v in comparable.items() if not k.startswith(LIVE_LAYER_KEYS)}
 
 
 def merge_expected(*parts):
     out = {}
     for part in parts:
         for k, (a, b) in part.items():
-            if k.startswith("track:"):
+            if k.startswith(("route:", "zone:")):
+                out[k] = (a, b)  # the latest route / the zone, whichever part published it last
+            elif k.startswith("track:"):
                 x, y = out.get(k, (0, b))
-                out[k] = (x + a, max(y, b))  # fixes add up; the newest fix is the latest one
+                newest = [v for v in (y, b) if v is not None]
+                out[k] = (x + a, max(newest) if newest else None)  # fixes add up; newest fix wins
             else:
                 x, y = out.get(k, (0, 0))
                 out[k] = (x + a, y + b)
@@ -397,6 +409,10 @@ def oracle_comparable(doc):
         cells["effort:" + cell] = (v["checklists"], v["minutes"])
     for tag, v in (doc.get("tracks") or {}).items():
         cells["track:" + tag] = (v["fixes"], v["lastFixedAtMs"])
+        if v.get("routeStartMs") is not None:
+            cells["route:" + tag] = (v["routeStartMs"], 0)
+    for zone_id in doc.get("zones") or []:
+        cells["zone:" + zone_id] = (1, 0)
     return cells
 
 

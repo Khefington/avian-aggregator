@@ -1,8 +1,8 @@
 # One image for every Avian Aggregator service: ingest, aggregator, view, loadgen.
 # Fewer images to carry into an air-gapped cluster; the command picks the service.
 #
-#   docker build -t avian-aggregator/app:0.4.1 app/
-#   docker run --rm avian-aggregator/app:0.4.1 view
+#   docker build -t avian-aggregator/app:0.5.0 app/
+#   docker run --rm avian-aggregator/app:0.5.0 view
 
 # ---------------------------------------------------------------- build (one Maven build)
 FROM maven:3.9-eclipse-temurin-21 AS build
