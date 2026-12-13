@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>io.avian</groupId>
+    <artifactId>avian-parent</artifactId>
+    <version>0.4.1</version>
+  </parent>
+
+  <artifactId>avian-ui</artifactId>
+  <name>Avian Aggregator :: UI</name>
+  <description>The React + TypeScript UI, packaged as a jar of static files under /ui for the view service.</description>
+
+  <!--
+    Uses the Node.js and npm on PATH (Node 22+), so the build never downloads Node itself: an
+    air-gapped build machine only needs an npm registry mirror. `npm ci` runs when node_modules is
+    missing (always in the Docker build); after changing package-lock.json run with -Pnpm-install.
+    -DskipUi skips this module's npm steps (the jar then holds whatever is in dist/).
+  -->
+  <properties>
+    <skipUi>false</skipUi>
+    <checkstyle.skip>true</checkstyle.skip>
+  </properties>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <configuration>
+          <executable>npm</executable>
+          <skip>${skipUi}</skip>
+        </configuration>
+        <executions>
+          <execution>
+            <id>npm-lint</id>
+            <phase>process-sources</phase>
+            <goals><goal>exec</goal></goals>
+            <configuration><arguments><argument>run</argument><argument>lint</argument></arguments></configuration>
+          </execution>
+          <execution>
+            <id>npm-build</id>
+            <phase>generate-resources</phase>
+            <goals><goal>exec</goal></goals>
+            <configuration><arguments><argument>run</argument><argument>build</argument></arguments></configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>ui-into-jar</id>
+            <phase>process-resources</phase>
+            <goals><goal>copy-resources</goal></goals>
+            <configuration>
+              <outputDirectory>${project.build.outputDirectory}/ui</outputDirectory>
+              <resources><resource><directory>${project.basedir}/dist</directory></resource></resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>npm-install</id>
+      <activation><file><missing>${basedir}/node_modules</missing></file></activation>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>npm-ci</id>
+                <phase>initialize</phase>
+                <goals><goal>exec</goal></goals>
+                <configuration>
+                  <arguments><argument>ci</argument><argument>--no-audit</argument><argument>--no-fund</argument></arguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

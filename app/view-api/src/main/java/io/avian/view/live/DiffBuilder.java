@@ -1,0 +1,59 @@
+package io.avian.view.live;
+
+import io.avian.common.model.CellCount;
+import io.avian.common.model.EffortCount;
+import io.avian.common.model.Track;
+import io.avian.view.payload.Diff;
+import io.avian.view.payload.ResetStatus;
+import io.avian.view.payload.Totals;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Turns changed keys into a {@link Diff}: each key's latest value, or a delete if it is gone.
+ * Values are absolute, so a client that misses or repeats a diff still converges.
+ */
+final class DiffBuilder {
+  private final AggregateView view;
+
+  DiffBuilder(AggregateView view) {
+    this.view = view;
+  }
+
+  Diff build(long seq, ResetStatus status, List<String> changed, List<String> changedEffort,
+      List<String> changedTracks) {
+    List<CellCount> upserts = new ArrayList<>();
+    List<String> deletes = new ArrayList<>();
+    for (String k : changed) {
+      CellCount c = view.cell(k);
+      if (c == null) {
+        deletes.add(k);
+      } else {
+        upserts.add(c);
+      }
+    }
+    List<EffortCount> effortUpserts = new ArrayList<>();
+    List<String> effortDeletes = new ArrayList<>();
+    for (String k : changedEffort) {
+      EffortCount e = view.effort(k);
+      if (e == null) {
+        effortDeletes.add(k);
+      } else {
+        effortUpserts.add(e);
+      }
+    }
+    List<Track> trackUpserts = new ArrayList<>();
+    List<String> trackDeletes = new ArrayList<>();
+    for (String k : changedTracks) {
+      Track t = view.track(k);
+      if (t == null) {
+        trackDeletes.add(k);
+      } else {
+        trackUpserts.add(t);
+      }
+    }
+    return new Diff("diff", seq, System.currentTimeMillis(), status,
+        Totals.of(view.cells(), view.effort()), upserts, deletes, effortUpserts, effortDeletes,
+        trackUpserts, trackDeletes);
+  }
+}

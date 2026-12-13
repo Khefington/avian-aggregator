@@ -1,0 +1,124 @@
+package io.avian.view.live;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import io.avian.common.serde.JsonSerde;
+import jakarta.ws.rs.sse.OutboundSseEvent;
+import jakarta.ws.rs.sse.Sse;
+import jakarta.ws.rs.sse.SseEventSink;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The browsers connected to {@code /api/stream}: sending them events, keeping them alive with
+ * pings, and counting drops. A client that fails a send is closed and removed once.
+ */
+final class StreamClients {
+  private static final Logger LOG = LoggerFactory.getLogger(LiveUpdates.class);
+
+  private final Set<SseEventSink> sinks = ConcurrentHashMap.newKeySet();
+  private volatile Sse sse;
+  // Stream health, in /api/stats: a browser that keeps reconnecting shows up here with a reason.
+  private final AtomicLong connects = new AtomicLong();
+  private final AtomicLong drops = new AtomicLong();
+  private volatile String lastDropReason;
+  private volatile long lastDropAtMs;
+
+  /** Sends the first event (with the SSE retry hint) and starts broadcasting to the client. */
+  void add(SseEventSink sink, Sse sse, String firstEventName, Object firstPayload) {
+    this.sse = sse;
+    connects.incrementAndGet();
+    // reconnectDelay sets the SSE "retry:" field: after a drop, browsers wait 2 s, not ~3 s
+    // of browser default, and never hammer the server.
+    sendEvent(sink, sse.newEventBuilder().name(firstEventName).reconnectDelay(2000)
+        .data(json(firstPayload)).build());
+  }
+
+  void register(SseEventSink sink) {
+    sinks.add(sink);
+  }
+
+  boolean isEmpty() {
+    return sinks.isEmpty();
+  }
+
+  int size() {
+    return sinks.size();
+  }
+
+  Map<String, Object> stats() {
+    Map<String, Object> m = new LinkedHashMap<>();
+    m.put("clients", sinks.size());
+    m.put("connects", connects.get());
+    m.put("drops", drops.get());
+    m.put("lastDropReason", lastDropReason);
+    m.put("lastDropAtMs", lastDropAtMs == 0 ? null : lastDropAtMs);
+    return m;
+  }
+
+  void broadcast(String name, Object payload) {
+    sinks.forEach(s -> send(s, name, payload));
+  }
+
+  void send(SseEventSink sink, String name, Object payload) {
+    sendEvent(sink, sse.newEventBuilder().name(name).data(json(payload)).build());
+  }
+
+  /** An SSE comment line to every client, so proxies don't time the stream out. */
+  void heartbeat() {
+    Sse s = sse;
+    if (s == null) {
+      return;
+    }
+    OutboundSseEvent ping = s.newEventBuilder().comment("ping").build();
+    for (SseEventSink sink : sinks) {
+      sendEvent(sink, ping);
+    }
+  }
+
+  void closeAll() {
+    sinks.forEach(SseEventSink::close);
+  }
+
+  private static String json(Object payload) {
+    try {
+      return JsonSerde.MAPPER.writeValueAsString(payload);
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private void sendEvent(SseEventSink sink, OutboundSseEvent event) {
+    if (sink.isClosed()) {
+      dropped(sink, "closed by client");
+      return;
+    }
+    sink.send(event).exceptionally(err -> {
+      Throwable root = err;
+      while (root.getCause() != null && root.getCause() != root) {
+        root = root.getCause();
+      }
+      dropped(sink, root.getClass().getSimpleName()
+          + (root.getMessage() == null ? "" : ": " + root.getMessage()));
+      try {
+        sink.close();
+      } catch (RuntimeException ignored) {
+        // already closed
+      }
+      return null;
+    });
+  }
+
+  private void dropped(SseEventSink sink, String reason) {
+    if (sinks.remove(sink)) { // count each client once
+      drops.incrementAndGet();
+      lastDropAtMs = System.currentTimeMillis();
+      lastDropReason = reason;
+      LOG.info("Live stream client dropped ({} still open): {}", sinks.size(), reason);
+    }
+  }
+}

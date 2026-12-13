@@ -1,15 +1,18 @@
+# Build output
 **/target/
-ui/node_modules/
-ui/dist/
-view-api/src/main/resources/ui/
 dist/
-.dev/
-ansible/inventory.ini
-offline/
-images/
 *.log
-ui/*.tsbuildinfo
+
+# App: UI build and dev cluster
+app/ui/node_modules/
+app/ui/dist/
+app/ui/public/cesium/
+app/ui/*.tsbuildinfo
+app/.dev/
+
+# Infra: local inventories, venv and offline artifacts
 .venv-ansible/
-.venv/
-ansible/inventory.lab-local.ini
-ui/public/cesium/
+infra/ansible/inventory.ini
+infra/ansible/inventory.lab-local.ini
+images/
+offline/

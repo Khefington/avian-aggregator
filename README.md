@@ -39,6 +39,7 @@ Ansible (ansible-core 2.16).
 
 ## Contents
 
+1. [What changed in 0.4.1](#what-changed-in-041)
 1. [Start here](#start-here): [A. Lab](#a-lab-one-fresh-machine-with-internet), [B. Production](#b-production-air-gapped-rhel-810--9x-3-nodes)
 2. [How it works](#how-it-works)
 3. [Using it](#using-it)
@@ -49,6 +50,31 @@ Ansible (ansible-core 2.16).
 8. [Limits and next steps](#limits-and-next-steps)
 
 ---
+
+## What changed in 0.4.1
+
+No behavior changes: the same topics, state stores, JSON and API, so a running cluster upgrades in
+place. This release reorganizes the code and fixes one deployment bug.
+
+- **Two top-level folders, by purpose.** `app/` holds everything that is built: one Maven build
+  with the Java services *and* the React UI as a Maven module, plus the service config, the
+  Dockerfile and the dev and test tools. `infra/` holds everything that deploys it: Ansible, the
+  Swarm stack, and the lab and bundle scripts. [Layout](#developing)
+- **House rules, enforced by the build.** No Java or TypeScript file over 200 lines, and one type
+  per file: one Java class, record, enum or interface (nothing nested), and one React component.
+  Checkstyle and oxlint check this on every `mvn verify`, so it can't drift back. Large classes
+  were split by responsibility, e.g. the inbox ingester into claim, transaction, Clear-handling
+  and file-outcome classes.
+- **Swarm survives an IP address change.** Swarm now listens on every address and advertises the
+  current one, and the playbook repairs a swarm that a 0.4.0 install left stuck after an address
+  change (it failed with "This node is already part of a swarm"). [Details](#operating-it)
+
+### Upgrading from 0.4.0
+
+Unzip 0.4.1 into a **fresh folder**: the old top-level `common/`, `ingest/`, `ansible/`,
+`scripts/` and so on have moved, and leftovers next to the new layout would only confuse. The lab
+then runs as `bash infra/scripts/lab.sh up` (it builds the 0.4.1 image and redeploys; Kafka data
+and the map are kept). Production: build a new bundle and run `site.yml` as before.
 
 ## What changed in 0.4.0
 
@@ -96,7 +122,7 @@ warm-up. Topics gain `avian.tracks.raw` and `avian.tracks.agg`; they are created
 
 The project was renamed to Avian Aggregator in 0.2.0: new image (`avian-aggregator/app`), stack
 (`avian`), topics (`avian.*`), paths (`/srv/avian`, `/opt/avian`) and Ansible names (`avian_*`).
-On the lab, `bash scripts/lab.sh up` removes the old `birdwatch` stack and its node labels before
+On the lab, `bash infra/scripts/lab.sh up` removes the old `birdwatch` stack and its node labels before
 deploying. The old data in `/srv/birdwatch` is left alone; delete it when you like.
 
 ## Start here
@@ -164,7 +190,7 @@ cd ~ && python3 -m zipfile -e avian-aggregator-*.zip . && cd avian-aggregator
 #### Step 3. Run it
 
 ```bash
-bash scripts/lab.sh up
+bash infra/scripts/lab.sh up
 ```
 
 **WSL only, first run:** the script turns on systemd (Docker needs it) and stops. Run
@@ -178,7 +204,7 @@ What it does. Every step is skipped when it's already done, so re-running is saf
 | 1/6 base packages | `python3.12` (Rocky/RHEL) or `python3-venv` (Ubuntu), git, curl |
 | 2/6 Ansible | ansible-core 2.16 in `./.venv-ansible`, without touching system Python |
 | 3/6 Docker Engine | Docker CE from Docker's repo, using the same Ansible role production uses. On Rocky/RHEL it removes podman first. Adds you to the `docker` group. |
-| 4/6 images | builds `avian-aggregator/app:0.4.0` (runs the unit tests) and pulls `apache/kafka:4.3.2` |
+| 4/6 images | builds `avian-aggregator/app:0.4.1` (one Maven build: UI, unit tests, house rules) and pulls `apache/kafka:4.3.2` |
 | 5/6 deploy | Ansible creates a one-node Swarm, labels, folders and the stack, then waits until the app answers |
 | warm-up | 15 s of simulated data, wait for it to drain, Clear, wait for the Clear |
 | 6/6 ready | prints the URL |
@@ -191,17 +217,17 @@ What it does. Every step is skipped when it's already done, so re-running is saf
 - Run the acceptance tests. Each line should say `PASS`:
 
   ```bash
-  bash scripts/lab.sh test
+  bash infra/scripts/lab.sh test
   ```
 
 - Send your own batch of 30,000 sightings and watch the map fill:
 
   ```bash
-  sudo docker run --rm -u 10001 -v /srv/avian/inbox:/data/inbox avian-aggregator/app:0.4.0 \
+  sudo docker run --rm -u 10001 -v /srv/avian/inbox:/data/inbox avian-aggregator/app:0.4.1 \
     loadgen --count 30000 --seed 7 --inbox /data/inbox --expected /data/inbox/_expected/seed7.json
   ```
 
-- Stop it with `bash scripts/lab.sh down`, which keeps the data. `bash scripts/lab.sh down --wipe`
+- Stop it with `bash infra/scripts/lab.sh down`, which keeps the data. `bash infra/scripts/lab.sh down --wipe`
   deletes the data too.
 
 The lab runs all three Kafka brokers on one machine with a smaller memory profile (about 6 GB of
@@ -222,7 +248,7 @@ the warm-up. With 2 CPUs the cold run takes 34–40 s and warm runs about 20 s.
 | `Couldn't install python3.12 or python3.11` | The VM has no AppStream repo enabled: `sudo dnf config-manager --set-enabled appstream` |
 | Step 3 fails on Ubuntu with a held/conflicting `docker.io` | Remove the distro packages: `sudo apt-get remove docker.io containerd runc`, then re-run |
 | Ready never comes (step 5 times out) | `sudo docker service ls` shows which service isn't `N/N`; `sudo docker service logs avian_<name>` shows why |
-| Port 8080 already in use | Add `avian_http_port=8090` under `[swarm:vars]` in `ansible/inventory.lab-local.ini`, then re-run `up` |
+| Port 8080 already in use | Add `avian_http_port=8090` under `[swarm:vars]` in `infra/ansible/inventory.lab-local.ini`, then re-run `up` |
 | Header says "reconnected N×", or the browser shows many `stream` requests | `curl -s localhost:8080/api/stats` → `stream.lastDropReason` says why. `sudo docker service ps avian_view avian_ingest` shows whether Swarm restarted a service (e.g. a failed health check under heavy load) |
 | Backlog keeps growing ("falling behind") | The scenario rate is above what this machine sustains; lower it. See [How much data can it take?](#how-much-data-can-it-take) |
 
@@ -241,10 +267,10 @@ Ansible opens them in firewalld for you. Recommended size is 4 vCPU and 8 GB RAM
 #### Step 1. Build the bundle (on the lab machine)
 
 ```bash
-cd ~/avian-aggregator && bash scripts/lab.sh bundle
+cd ~/avian-aggregator && bash infra/scripts/lab.sh bundle
 ```
 
-This produces `dist/avian-aggregator-bundle-0.4.0.tar.gz` (and a `.sha256`) containing:
+This produces `dist/avian-aggregator-bundle-0.4.1.tar.gz` (and a `.sha256`) containing:
 
 - both images as tarballs
 - the Ansible playbooks
@@ -257,7 +283,7 @@ Move it into the air-gapped network the way your site allows.
 #### Step 2. Set up the control machine (any one of the three nodes works)
 
 ```bash
-tar xzf avian-aggregator-bundle-0.4.0.tar.gz && cd avian-aggregator-bundle-0.4.0
+tar xzf avian-aggregator-bundle-0.4.1.tar.gz && cd avian-aggregator-bundle-0.4.1
 sudo dnf install -y python3.12                      # from your AppStream mirror
 python3.12 -m venv ~/ansible-venv
 ~/ansible-venv/bin/pip install --no-index --find-links offline/ansible-wheels "ansible-core>=2.16,<2.17"
@@ -338,13 +364,13 @@ docker node update --label-add avian.kafka-3=true <node3>
 
 # every node
 sudo dnf install -y offline/docker-packages/el$(rpm -E %rhel)/*.rpm && sudo systemctl enable --now docker
-gunzip -c images/avian-aggregator-app-0.4.0.tar.gz | docker load
+gunzip -c images/avian-aggregator-app-0.4.1.tar.gz | docker load
 gunzip -c images/apache_kafka_4.3.2.tar.gz | docker load
 sudo install -d -o 1000 -g 1000 /srv/avian/kafka-<N>             # the broker id pinned to this node
 sudo install -d -o 10001 -g 10001 /srv/avian/inbox/sightings      # ingest node only
 
 # node1
-KAFKA_CLUSTER_ID=<generated id> docker stack deploy --resolve-image never -c deploy/swarm/stack.yml avian
+KAFKA_CLUSTER_ID=<generated id> docker stack deploy --resolve-image never -c swarm/stack.yml avian
 ```
 
 That plain `stack.yml` runs the core services with memory limits only. Schema Registry, the web
@@ -692,7 +718,7 @@ explains. **Adding another source** is one entry under `sources:` in `config/ing
 ### Generating test data
 
 ```bash
-docker run --rm -u 10001 -v /srv/avian/inbox:/data/inbox avian-aggregator/app:0.4.0 \
+docker run --rm -u 10001 -v /srv/avian/inbox:/data/inbox avian-aggregator/app:0.4.1 \
   loadgen --count 30000 --seed 42 --inbox /data/inbox --expected /data/inbox/_expected/seed42.json
 ```
 
@@ -728,7 +754,7 @@ a kept species that still counted).
 ## Proving it works
 
 The test oracle is independent of Kafka. The generator computes the expected count for every
-(hexagon, species) pair straight from the rows it writes. `tools/loadtest.py` (standard-library
+(hexagon, species) pair straight from the rows it writes. `app/tools/loadtest.py` (standard-library
 Python, so it runs on an air-gapped node) then polls **every** view replica until each one matches
 *exactly*. A count above the expected value fails immediately, because duplicates or pre-reset
 leakage can never fix themselves.
@@ -744,44 +770,46 @@ leakage can never fix themselves.
 
 All comparisons cover effort too: checklists and minutes per hexagon.
 
-Results from the 0.4.0 run: a fresh 3-broker Kafka 4.3.2 cluster, 12 partitions, 2 aggregator
-replicas, 2 view replicas, everything on **one 2-vCPU VM** (`scripts/dev-local.sh test all
---scenario-rate 3000`):
+Results from the 0.4.1 run (the restructured code): a fresh 3-broker Kafka 4.3.2 cluster, 12
+partitions, 2 aggregator replicas, 2 view replicas, everything on **one 2-vCPU VM**
+(`app/tools/dev-local.sh test all --scenario-rate 3000`):
 
 ```
 PASS clean: 30000 sightings, exact counts on every replica
-  http://localhost:8081        exact match after 31.02s (deadline 60.0s)   <- first run after a cold start
+  http://localhost:8081        exact match after 20.09s (deadline 60.0s)
 PASS chaos: exact counts with an aggregator killed mid-stream
-  http://localhost:8081        exact match after 18.50s (deadline 60.0s)
+  http://localhost:8081        exact match after 20.46s (deadline 60.0s)
 PASS reset-midflight: nothing sent before a reset is counted after it
-  at A                             exact (1907 keys, archived=True)
-  at A+B                           exact (3091 keys, archived=True)
-  just before Clear (archived)     exact (3091 keys, archived=True)
-  after Clear: C only              exact (1424 keys, archived=False)
+  http://localhost:8081        exact match after  4.97s (deadline 60.0s)
+  at A                             exact (1960 keys, archived=True)
+  at A+B                           exact (3122 keys, archived=True)
+  just before Clear (archived)     exact (3122 keys, archived=True)
+  after Clear: C only              exact (1409 keys, archived=False)
 PASS history: the map at every moment, across a Clear, matches exactly
-  KAFKA  target 3000/s for 10s: sent 30001 sightings (2984/s achieved), counted 30001, exact
-  FILES  target 3000/s for 10s: sent 29995 sightings (2977/s achieved), counted 29995, exact
+  KAFKA  target 3000/s for 10s: sent 30000 sightings (2983/s achieved), counted 30000, exact
+  FILES  target 3000/s for 10s: sent 29989 sightings (2982/s achieved), counted 29989, exact
 PASS scenario-tool: direct-to-Kafka and files-to-inbox, map == sent, exactly
   case  mode   kept species                        at s   before    after   dropped  kept-old  result
-  #1    KAFKA  (none: full Clear)                     8    25700    24300      1448         0  exact
-  #2    KAFKA  American Robin, Northern Cardinal      8    25704    24048       969       431  exact
-  #3    FILES  (none: full Clear)                     8    22997    23988         0         0  exact
-  #4    FILES  Mallard                                8    22998    23993         0       440  exact
-  #5*   KAFKA  American Robin                         8    25700    23576      1095       243  exact
-  #6    KAFKA  Florida Scrub-jay, Greater Roadrun     2     7958    42010      1389        15  exact
-  #7    FILES  Snowy Egret                            7    19999    26989         0        56  exact
-  #8    KAFKA  (none: full Clear)                     6    19700    30300      1412         0  exact
-  #9    FILES  Northern Cardinal, Sandhill Crane,     2     5000    41980         0      1063  exact
-  #10   KAFKA  Florida Scrub-jay, Painted Bunting     6    19123    30861      1375        33  exact
-  #11   FILES  Common Loon, Greater Roadrunner, N     2     5000    41976         0      1073  exact
+  #1    KAFKA  (none: full Clear)                     8    25902    24006      1438         0  exact
+  #2    KAFKA  American Robin, Northern Cardinal      8    25700    24083       969       431  exact
+  #3    FILES  (none: full Clear)                     8    22998    23996         0         0  exact
+  #4    FILES  Mallard                                8    22995    23974         0       442  exact
+  #5*   KAFKA  American Robin                         8    25700    24127       530       128  exact
+  #6    KAFKA  Florida Scrub-jay, Greater Roadrun     2     7854    42146      1390        15  exact
+  #7    FILES  Snowy Egret                            7    19998    26991         0        56  exact
+  #8    KAFKA  (none: full Clear)                     6    19953    29451      1385         0  exact
+  #9    FILES  Northern Cardinal, Sandhill Crane,     2     5000    41992       963      1063  exact
+  #10   KAFKA  Florida Scrub-jay, Painted Bunting     6    19700    30302      1370        35  exact
+  #11   FILES  Common Loon, Greater Roadrunner, N     2     5000    41974         0      1073  exact
   (* = an aggregator replica was killed 1.0s after the Clear)
 PASS autoreset: a Clear in the middle of a run leaks nothing, on every replica
 ```
 
 "before" and "after" are sightings the player sent on each side of the Clear. "dropped" is
 old-generation records the aggregators refused. "kept-old" is old-generation records of a kept
-species that were still counted. In files mode the aggregators drop nothing because the ingester
-already removed the rows (`droppedByReset`).
+species that were still counted. In files mode the ingester removes most of them itself
+(`droppedByReset`); the aggregators only see a chunk the ingester committed in the moment before it
+noticed the Clear (run #9), and refuse its rows of species the Clear didn't keep.
 
 (In reset-midflight, `discarded/` is empty when the ingester had already finished the pre-reset
 files before the Clear; either way none of them is counted after it.)
@@ -897,36 +925,77 @@ docker exec $(docker ps -q -f name=avian_kafka-1) \
   point is that you *can* run more replicas and the results stay identical.
 - **Teardown:** `ansible-playbook teardown.yml` (add `-e wipe_data=true` to delete Kafka data and
   the inbox).
+- **A node's IP address changed** (DHCP, a new VM network, a WSL restart). Re-run the playbook
+  (or `lab.sh up`). Swarm listens on every address and advertises the node's current one, so the
+  swarm keeps running after the change, and the playbook moves it to the new address, keeping its
+  services, networks and labels. The swarm role reads the node's swarm state and acts on it:
+
+  | State it finds | What the playbook does |
+  |---|---|
+  | Not in a swarm | Creates it (first manager) or joins it |
+  | A manager at the current address | Nothing |
+  | The only manager, advertising an old address | Moves the swarm to the new address (`--force-new-cluster`), keeping everything |
+  | The only manager, stuck in `error` or `pending` | Leaves and starts a new swarm; the stack is redeployed, and Kafka's data and cluster ID are kept |
+  | Locked, a worker, or a stuck manager in a multi-manager cluster | Stops and says exactly what to run |
+
+  A swarm created by the first 0.4.0 release was bound to the node's address at the time. After an
+  IP change it shows `error` and `swarm init` failed with "This node is already part of a swarm";
+  re-running the playbook now repairs it. Set `swarm_auto_recover=false` to always stop instead.
 
 ---
 
 ## Developing
 
 ```bash
-# Fast loop without Docker: a real 3-broker KRaft cluster from Maven jars, plus every service
-(cd ui && npm ci && npm run build) && cp -R ui/dist/. view-api/src/main/resources/ui/
-mvn -q package
-scripts/dev-local.sh up          # UI on http://localhost:8081 and :8082
-scripts/dev-local.sh test        # all five acceptance scenarios
-scripts/dev-local.sh down
+cd app
+mvn verify                            # everything: UI (npm ci, lint, typecheck, build), Java, unit tests, house rules
+tools/dev-local.sh up                 # a real 3-broker KRaft cluster from Maven jars, plus every service
+                                      # UI on http://localhost:8081 and :8082
+tools/dev-local.sh test               # all six acceptance scenarios
+tools/dev-local.sh down
 
-# UI hot reload against a running view-api
+# UI hot reload against a running view
 cd ui && AVIAN_API=http://localhost:8081 npm run dev
 ```
 
+Building needs Java 21, Maven 3.9 and **Node 22 on PATH**: the UI module runs `npm` itself and never
+downloads Node, so an air-gapped build machine only needs a Maven and an npm mirror. `-DskipUi`
+skips the npm steps; after changing `package-lock.json`, build once with `-Pnpm-install`.
+
 ```
-common/       event model, JSON serde, CSV parser, H3, topic bootstrap, control-topic follower
-ingest/       Dropwizard app: inbox to Kafka, transactional, chunked, reset-aware
-aggregator/   Dropwizard + Kafka Streams: counts, reset handling, partition status
-view-api/     Dropwizard app: shared in-memory map, SSE, reset endpoint, serves the UI
-loadgen/      seeded data generator that also writes the expected counts
-ui/           React + TypeScript + Vite, d3-geo, h3-js, us-atlas
-config/       one YAML per service; every value overridable by environment variable
-deploy/       Dockerfile helpers and the Swarm stack
-ansible/      site.yml, loadtest.yml, teardown.yml; roles docker_engine, swarm, avian
-tools/        loadtest.py (acceptance tests)
-scripts/      build-bundle.sh (air-gap bundle), dev-local.sh (no-Docker dev cluster)
+app/                       what is built: one Maven build (pom.xml), one Docker image
+  common/                  shared model, JSON, CSV parsers, H3, topics, Clear rules, simulator
+  ingest/                  inbox and scenario player to Kafka
+    inbox/                   claim, chunked transactions, Clear handling, file outcomes
+    scenario/                the player: generator, Kafka sender, file writer, oracle, auto-reset
+    api/                     REST resources
+  aggregator/              Kafka Streams counting, Clear handling, history buffers
+  view-api/                the view service; serves the UI
+    live/                    the shared in-memory map, its Kafka reader, SSE broadcasting
+    history/                 24 h of history in DuckDB: writer, queries
+    payload/                 JSON shapes sent to browsers
+    api/                     REST resources
+  ui/                      React + TypeScript, a Maven module (jar of static files under /ui)
+    src/app/                 the page: header, banners, toolbar, species list
+    src/data/                live stream, scenario and history hooks, aggregation, types
+    src/map/                 the 2D map, timeline, color scale
+    src/globe/               the 3D globe: one file per layer
+    src/panels/              scenario, globe and Clear panels
+  loadgen/                 seeded generator that also writes the expected counts
+  config/                  one YAML per service; every value overridable by environment variable
+  docker/                  the image's entrypoint and health check
+  tools/                   loadtest.py (acceptance tests), dev-local.sh (no-Docker dev cluster)
+  checkstyle.xml           the house rules for Java (ui/.oxlintrc.json for TypeScript)
+infra/                     what deploys it
+  ansible/                 site.yml, loadtest.yml, teardown.yml, repartition.yml; roles
+  swarm/                   stack.yml
+  scripts/                 lab.sh (one-machine lab), build-bundle.sh (air-gap bundle)
+docs/                      screenshots
 ```
+
+**House rules** (checked by `mvn verify`): at most 200 lines per Java or TypeScript file; one Java
+type per file, with no nested classes, records or enums; one React component per file. Split by
+responsibility rather than by line count: if a file is long, it is usually doing two jobs.
 
 ---
 
@@ -935,7 +1004,7 @@ scripts/      build-bundle.sh (air-gap bundle), dev-local.sh (no-Docker dev clus
 ### With Ansible: one block
 
 Everything an operator tunes is in one block, **CONFIGURATION**, in
-`ansible/roles/avian_common/defaults/main.yml`. Override any value in `group_vars/all.yml`
+`infra/ansible/roles/avian_common/defaults/main.yml`. Override any value in `group_vars/all.yml`
 (site-wide) or in the inventory (per environment, as the lab profile does), then re-run
 `ansible-playbook site.yml`. The deploy writes `avian.env` and `stack.extra.yml` to `/opt/avian`,
 validates the merged stack, and prints **Applied configuration**: the settings plus what Swarm

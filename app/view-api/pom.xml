@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>io.avian</groupId>
+    <artifactId>avian-parent</artifactId>
+    <version>0.4.1</version>
+  </parent>
+
+  <artifactId>avian-view-api</artifactId>
+  <name>Avian Aggregator :: View API</name>
+  <description>Serves the shared aggregate (snapshot + SSE), the reset endpoint and the React UI.</description>
+
+  <properties>
+    <main.class>io.avian.view.ViewApplication</main.class>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.avian</groupId>
+      <artifactId>avian-common</artifactId>
+    </dependency>
+    <!-- The built React UI, served from the classpath under /ui. -->
+    <dependency>
+      <groupId>io.avian</groupId>
+      <artifactId>avian-ui</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.dropwizard</groupId>
+      <artifactId>dropwizard-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.dropwizard</groupId>
+      <artifactId>dropwizard-assets</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.glassfish.jersey.media</groupId>
+      <artifactId>jersey-media-sse</artifactId>
+    </dependency>
+    <!-- Embedded columnar database for the 24 h history: one SQL query per scrub. -->
+    <dependency>
+      <groupId>org.duckdb</groupId>
+      <artifactId>duckdb_jdbc</artifactId>
+      <version>${duckdb.version}</version>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>

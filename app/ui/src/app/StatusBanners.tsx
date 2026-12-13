@@ -1,0 +1,37 @@
+import type { HistoricalMap, ResetStatus } from "../data/types";
+import { clock } from "./format";
+
+interface Props {
+  reset: ResetStatus;
+  resetError: string | null;
+  /** The scrubbed moment, or null when live. */
+  historyAt: number | null;
+  history: HistoricalMap | null;
+  onBackToLive: () => void;
+}
+
+/** Banners under the header: a Clear in progress, a failed Clear, or viewing a past moment. */
+export function StatusBanners({ reset, resetError, historyAt, history, onBackToLive }: Props) {
+  return (
+    <>
+      {!reset.complete && (
+        <div className="banner" role="status">
+          Clearing: {reset.partitionsReset} of {reset.partitionCount} partitions done
+        </div>
+      )}
+      {resetError && <div className="banner error" role="alert">{resetError}</div>}
+      {historyAt !== null && (
+        <div className={history?.archived ? "banner history archived" : "banner history"} role="status">
+          <span>
+            Viewing the map as it was at <b>{clock.format(historyAt)}</b>
+            {history?.archived && (
+              <> · <b>archived</b>: this was before a Clear
+                {history.generationStartedAtMs === null ? "" : `, in the session that started ${clock.format(history.generationStartedAtMs)}`}</>
+            )}
+          </span>
+          <button className="ghost" onClick={onBackToLive}>Back to live</button>
+        </div>
+      )}
+    </>
+  );
+}

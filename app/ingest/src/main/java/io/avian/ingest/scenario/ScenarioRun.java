@@ -1,0 +1,54 @@
+package io.avian.ingest.scenario;
+
+import io.avian.common.metrics.TokenBucket;
+
+/**
+ * One run's identity, clock and rate limits. The buckets and elapsed time use the monotonic clock
+ * throughout, so a wall-clock step back can't stall or burst the run (see {@link TokenBucket}).
+ */
+final class ScenarioRun {
+  private final String runId;
+  private final RunSettings settings;
+  private final long startedAtMs;
+  private final ScenarioGenerator generator;
+  private final TokenBucket bucket;
+  private final TokenBucket fixBucket;
+  private final long startedNanos;
+
+  ScenarioRun(RunSettings settings) {
+    this.settings = settings;
+    this.generator = new ScenarioGenerator(settings.seed(), settings.tags());
+    this.fixBucket = settings.fixesPerSecond() == 0 ? null
+        : new TokenBucket(settings.fixesPerSecond(), settings.fixesPerSecond());
+    // A full second of burst: smooths scheduler jitter, and FILES mode ticks once per second.
+    this.bucket = new TokenBucket(settings.rate(), settings.rate());
+    this.startedNanos = System.nanoTime();
+    this.startedAtMs = System.currentTimeMillis(); // for display only
+    this.runId = Long.toString(startedAtMs, 36);
+  }
+
+  String runId() {
+    return runId;
+  }
+
+  RunSettings settings() {
+    return settings;
+  }
+
+  long startedAtMs() {
+    return startedAtMs;
+  }
+
+  ScenarioGenerator generator() {
+    return generator;
+  }
+
+  long elapsedMs() {
+    return (System.nanoTime() - startedNanos) / 1_000_000L;
+  }
+
+  /** As many sightings and fixes as the rate allows since the last call. */
+  ScenarioBatch nextBatch(long now) {
+    return generator.generate(bucket.take(), fixBucket == null ? 0 : fixBucket.take(), now);
+  }
+}
