@@ -1,128 +1,244 @@
 {
- "$schema": "http://json-schema.org/draft-07/schema#",
- "title": "AggEvent",
- "description": "avian.sightings.agg / avian.effort.agg / avian.tracks.agg (compacted; null value = cleared).",
- "definitions": {
-  "CellCount": {
-   "type": "object",
-   "properties": {
-    "cell": {
-     "type": "string"
-    },
-    "species": {
-     "type": "string"
-    },
-    "sightings": {
-     "type": "integer"
-    },
-    "birds": {
-     "type": "integer"
-    },
-    "lastObservedAtMs": {
-     "type": "integer"
-    },
-    "sightingsSinceClear": {
-     "type": "integer"
-    },
-    "birdsSinceClear": {
-     "type": "integer"
-    }
-   },
-   "required": [
-    "cell",
-    "species",
-    "sightings",
-    "birds"
-   ],
-   "additionalProperties": true,
-   "title": "CellCount"
-  },
-  "EffortCount": {
-   "type": "object",
-   "properties": {
-    "cell": {
-     "type": "string"
-    },
-    "checklists": {
-     "type": "integer"
-    },
-    "minutes": {
-     "type": "integer"
-    }
-   },
-   "required": [
-    "cell",
-    "checklists",
-    "minutes"
-   ],
-   "additionalProperties": true,
-   "title": "EffortCount"
-  },
-  "Track": {
-   "type": "object",
-   "properties": {
-    "tagId": {
-     "type": "string"
-    },
-    "species": {
-     "type": "string"
-    },
-    "fixes": {
-     "type": "integer"
-    },
-    "points": {
-     "type": "array",
-     "items": {
-      "type": "array",
-      "items": {
-       "type": "number"
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AggEvent",
+  "description": "avian.sightings.agg / avian.effort.agg / avian.tracks.agg / avian.zones.agg (compacted; null value = cleared).",
+  "definitions": {
+    "CellCount": {
+      "type": "object",
+      "properties": {
+        "cell": {
+          "type": "string"
+        },
+        "species": {
+          "type": "string"
+        },
+        "sightings": {
+          "type": "integer"
+        },
+        "birds": {
+          "type": "integer"
+        },
+        "lastObservedAtMs": {
+          "type": "integer"
+        },
+        "sightingsSinceClear": {
+          "type": "integer"
+        },
+        "birdsSinceClear": {
+          "type": "integer"
+        }
       },
-      "minItems": 3,
-      "maxItems": 3
-     }
+      "required": [
+        "cell",
+        "species",
+        "sightings",
+        "birds"
+      ],
+      "additionalProperties": true,
+      "title": "CellCount"
+    },
+    "EffortCount": {
+      "type": "object",
+      "properties": {
+        "cell": {
+          "type": "string"
+        },
+        "checklists": {
+          "type": "integer"
+        },
+        "minutes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cell",
+        "checklists",
+        "minutes"
+      ],
+      "additionalProperties": true,
+      "title": "EffortCount"
+    },
+    "Track": {
+      "type": "object",
+      "properties": {
+        "tagId": {
+          "type": "string"
+        },
+        "species": {
+          "type": "string"
+        },
+        "fixes": {
+          "type": "integer"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "plan": {
+          "$ref": "#/definitions/RoutePlan"
+        }
+      },
+      "required": [
+        "tagId",
+        "species",
+        "fixes",
+        "points"
+      ],
+      "additionalProperties": true,
+      "title": "Track"
+    },
+    "RoutePlan": {
+      "type": "object",
+      "title": "RoutePlan",
+      "description": "A tagged bird's predicted route for one leg.",
+      "properties": {
+        "tagId": {
+          "type": "string"
+        },
+        "species": {
+          "type": "string"
+        },
+        "startMs": {
+          "type": "integer"
+        },
+        "endMs": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 2
+        }
+      },
+      "required": [
+        "tagId",
+        "species",
+        "startMs",
+        "endMs",
+        "path"
+      ],
+      "additionalProperties": true
+    },
+    "Zone": {
+      "type": "object",
+      "title": "Zone",
+      "description": "A zone published by the scenario player: a polygon (ring) or a circle (lon, lat, radiusKm).",
+      "properties": {
+        "zoneId": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "flyway",
+            "sanctuary",
+            "hpai"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "ring": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 4
+        },
+        "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "radiusKm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "createdAtMs": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zoneId",
+        "kind",
+        "name",
+        "createdAtMs"
+      ],
+      "additionalProperties": true,
+      "oneOf": [
+        {
+          "required": [
+            "ring"
+          ]
+        },
+        {
+          "required": [
+            "lon",
+            "lat",
+            "radiusKm"
+          ]
+        }
+      ]
     }
-   },
-   "required": [
-    "tagId",
-    "species",
-    "fixes",
-    "points"
-   ],
-   "additionalProperties": true,
-   "title": "Track"
-  }
- },
- "type": "object",
- "additionalProperties": true,
- "properties": {
-  "type": {
-   "enum": [
-    "COUNT",
-    "EFFORT",
-    "RESET",
-    "TRACK"
-   ]
   },
-  "count": {
-   "$ref": "#/definitions/CellCount"
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "type": {
+      "enum": [
+        "COUNT",
+        "EFFORT",
+        "RESET",
+        "TRACK",
+        "ZONE"
+      ]
+    },
+    "count": {
+      "$ref": "#/definitions/CellCount"
+    },
+    "effort": {
+      "$ref": "#/definitions/EffortCount"
+    },
+    "resetId": {
+      "type": "integer"
+    },
+    "partition": {
+      "type": "integer"
+    },
+    "clearedKeys": {
+      "type": "integer"
+    },
+    "track": {
+      "$ref": "#/definitions/Track"
+    },
+    "zone": {
+      "$ref": "#/definitions/Zone"
+    }
   },
-  "effort": {
-   "$ref": "#/definitions/EffortCount"
-  },
-  "resetId": {
-   "type": "integer"
-  },
-  "partition": {
-   "type": "integer"
-  },
-  "clearedKeys": {
-   "type": "integer"
-  },
-  "track": {
-   "$ref": "#/definitions/Track"
-  }
- },
- "required": [
-  "type"
- ]
+  "required": [
+    "type"
+  ]
 }

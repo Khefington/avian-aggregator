@@ -4,5 +4,7 @@ public enum RawEventType {
   SIGHTING,
   CHECKLIST,
   RESET,
-  FIX
+  FIX,
+  ROUTE,
+  ZONE
 }

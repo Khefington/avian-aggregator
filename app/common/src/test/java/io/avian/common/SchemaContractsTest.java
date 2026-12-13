@@ -7,6 +7,7 @@ import com.networknt.schema.JsonSchema;
 import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
 import com.networknt.schema.ValidationMessage;
+import io.avian.common.metrics.ResourceSample;
 import io.avian.common.model.AggEvent;
 import io.avian.common.model.CellCount;
 import io.avian.common.model.Checklist;
@@ -16,8 +17,10 @@ import io.avian.common.model.HistoryEvent;
 import io.avian.common.model.LedgerEntry;
 import io.avian.common.model.RawEvent;
 import io.avian.common.model.ResetMarker;
+import io.avian.common.model.RoutePlan;
 import io.avian.common.model.Sighting;
 import io.avian.common.model.Track;
+import io.avian.common.model.Zone;
 import io.avian.common.serde.JsonSerde;
 import java.util.List;
 import java.util.Set;
@@ -34,10 +37,19 @@ class SchemaContractsTest {
     return s.validate(json);
   }
 
+  private static final RoutePlan ROUTE = new RoutePlan("TAG-0001", "Mallard", 1L, 60_001L,
+      List.of(new double[] {-90, 29}, new double[] {-92, 40}, new double[] {-90, 52}));
+  private static final Zone FLYWAY = Zone.polygon("fw-1", Zone.FLYWAY, "Central Flyway",
+      List.of(new double[] {-100, 25}, new double[] {-95, 25}, new double[] {-95, 50},
+          new double[] {-100, 25}), 1L);
+  private static final Zone CIRCLE = Zone.circle("hpai-1", Zone.HPAI, "Control zone", -90, 35, 40,
+      1L);
+
   @Test
   void everyTopicHasASchema() {
     for (String topic : List.of(Topics.RAW, Topics.AGG, Topics.EFFORT_RAW, Topics.EFFORT_AGG,
-        Topics.HISTORY, Topics.INGEST_LEDGER, Topics.CONTROL, Topics.TRACKS_RAW, Topics.TRACKS_AGG)) {
+        Topics.HISTORY, Topics.INGEST_LEDGER, Topics.CONTROL, Topics.TRACKS_RAW, Topics.TRACKS_AGG,
+        Topics.ZONES_RAW, Topics.ZONES_AGG, Topics.METRICS)) {
       assertThat(SchemaContracts.BY_TOPIC).containsKey(topic);
       assertThat(SchemaContracts.schema(SchemaContracts.BY_TOPIC.get(topic))).contains("$schema");
     }
@@ -50,7 +62,7 @@ class SchemaContractsTest {
     Fix f = new Fix("TAG-0001", "Mallard", 40, -100, 1L);
     ResetMarker m = new ResetMarker(5, "view-1", 12, List.of("Mallard"));
     for (RawEvent e : List.of(RawEvent.of(s, 0), RawEvent.of(c, 0), RawEvent.of(f, 3),
-        RawEvent.of(m))) {
+        RawEvent.of(m), RawEvent.of(ROUTE, 3), RawEvent.of(FLYWAY, 3), RawEvent.of(CIRCLE, 3))) {
       assertThat(check("raw-event", e)).as(e.type().name()).isEmpty();
     }
   }
@@ -63,6 +75,10 @@ class SchemaContractsTest {
     assertThat(check("agg-event", AggEvent.reset(5, 3, 10))).isEmpty();
     assertThat(check("agg-event",
         AggEvent.track(Track.first(new Fix("T", "Mallard", 40, -100, 1L))))).isEmpty();
+    assertThat(check("agg-event", AggEvent.track(Track.planned(ROUTE)))).isEmpty();
+    assertThat(check("agg-event", AggEvent.zone(FLYWAY))).isEmpty();
+    assertThat(check("resource-sample", new ResourceSample("view", "view-1", "node1", 0.4, 1.5,
+        300_000_000L, 768_000_000L, 1.2, 2, 6_000_000_000L, 16_000_000_000L, 1L))).isEmpty();
     assertThat(check("history-event", HistoryEvent.sightings(5, 10_000, "84a", "Mallard", 1, 2)))
         .isEmpty();
     assertThat(check("history-event", HistoryEvent.carry(5, "84a", "Mallard", 1, 2, 3))).isEmpty();

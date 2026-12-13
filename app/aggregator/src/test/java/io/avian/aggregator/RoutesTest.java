@@ -1,0 +1,56 @@
+package io.avian.aggregator;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+
+/** Predicted routes: a track can start from its route, and a new leg starts a new line. */
+class RoutesTest extends TopologyTestBase {
+
+  @Test
+  void aRouteBeforeAnyFixGivesAPlannedTrackWithNoFixes() {
+    route("T1", "Mallard", 1000, 61_000, 0);
+    var t = materialize(tracksAgg).get("T1").track();
+    assertThat(t.fixes()).isZero();
+    assertThat(t.points()).isEmpty();
+    assertThat(t.plan().startMs()).isEqualTo(1000);
+    fix("T1", "Mallard", 31, 2000, 0);
+    t = materialize(tracksAgg).get("T1").track();
+    assertThat(t.fixes()).isEqualTo(1);
+    assertThat(t.plan().endMs()).isEqualTo(61_000);
+  }
+
+  @Test
+  void aNewLegKeepsOnlyFixesFromItsStartAndTheTotalCount() {
+    route("T1", "Mallard", 1000, 30_000, 0);
+    fix("T1", "Mallard", 31, 2000, 0);
+    fix("T1", "Mallard", 35, 20_000, 0);
+    route("T1", "Mallard", 30_000, 50_000, 0);
+    fix("T1", "Mallard", 36, 31_000, 0);
+    var t = materialize(tracksAgg).get("T1").track();
+    assertThat(t.fixes()).isEqualTo(3);
+    assertThat(t.points()).hasSize(1);
+    assertThat(t.plan().startMs()).isEqualTo(30_000);
+  }
+
+  @Test
+  void theSameRoutePublishedAgainKeepsTheLine() {
+    route("T1", "Mallard", 1000, 30_000, 0);
+    fix("T1", "Mallard", 31, 2000, 0);
+    fix("T1", "Mallard", 32, 3000, 0);
+    route("T1", "Mallard", 1000, 30_000, 0); // e.g. republished after a Clear that kept Mallard
+    assertThat(materialize(tracksAgg).get("T1").track().points()).hasSize(2);
+  }
+
+  @Test
+  void aClearRemovesRoutesExceptKeptSpeciesAndDropsOldRoutes() {
+    route("T1", "Mallard", 1000, 30_000, 0);
+    route("T2", "Bald Eagle", 1000, 30_000, 0);
+    reset(111, "Mallard");
+    route("T3", "Bald Eagle", 1000, 30_000, 0); // stamped before the Clear, arrives after
+    route("T4", "Bald Eagle", 40_000, 70_000, 111);
+    var view = materialize(tracksAgg);
+    assertThat(view).containsOnlyKeys("T1", "T4");
+    assertThat(view.get("T1").track().plan().startMs()).isEqualTo(1000);
+  }
+}

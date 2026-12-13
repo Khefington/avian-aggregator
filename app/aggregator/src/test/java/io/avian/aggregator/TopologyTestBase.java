@@ -8,7 +8,9 @@ import io.avian.common.model.Fix;
 import io.avian.common.model.HistoryEvent;
 import io.avian.common.model.RawEvent;
 import io.avian.common.model.ResetMarker;
+import io.avian.common.model.RoutePlan;
 import io.avian.common.model.Sighting;
+import io.avian.common.model.Zone;
 import io.avian.common.serde.JsonSerde;
 import java.nio.file.Files;
 import java.time.Duration;
@@ -42,6 +44,8 @@ abstract class TopologyTestBase {
   protected TestOutputTopic<String, HistoryEvent> history;
   protected TestInputTopic<String, RawEvent> tracksRaw;
   protected TestOutputTopic<String, AggEvent> tracksAgg;
+  protected TestInputTopic<String, RawEvent> zonesRaw;
+  protected TestOutputTopic<String, AggEvent> zonesAgg;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -67,6 +71,10 @@ abstract class TopologyTestBase {
         Duration.ofMillis(1));
     tracksAgg = driver.createOutputTopic(Topics.TRACKS_AGG, Serdes.String().deserializer(),
         aggDeser);
+    zonesRaw = driver.createInputTopic(Topics.ZONES_RAW, Serdes.String().serializer(), rawSer, T0,
+        Duration.ofMillis(1));
+    zonesAgg = driver.createOutputTopic(Topics.ZONES_AGG, Serdes.String().deserializer(),
+        aggDeser);
   }
 
   @AfterEach
@@ -87,7 +95,7 @@ abstract class TopologyTestBase {
   }
 
   protected void reset(long id, String... retain) {
-    for (TestInputTopic<String, RawEvent> topic : List.of(raw, effortRaw, tracksRaw)) {
+    for (TestInputTopic<String, RawEvent> topic : List.of(raw, effortRaw, tracksRaw, zonesRaw)) {
       topic.pipeInput("__reset__", RawEvent.of(new ResetMarker(id, "test", 12, List.of(retain))));
     }
   }
@@ -113,5 +121,17 @@ abstract class TopologyTestBase {
   protected void fix(String tag, String species, double lat, long at, long gen) {
     tracksRaw.pipeInput(tag, RawEvent.of(new Fix(tag, species, lat, -90, at),
         gen));
+  }
+
+  /** A route from (-90, 30) to (-90, 50) between {@code start} and {@code end}. */
+  protected void route(String tag, String species, long start, long end, long gen) {
+    RoutePlan plan = new RoutePlan(tag, species, start, end,
+        List.of(new double[] {-90, 30}, new double[] {-90, 50}));
+    tracksRaw.pipeInput(tag, RawEvent.of(plan, gen));
+  }
+
+  protected void zone(String id, long gen) {
+    Zone z = Zone.circle(id, Zone.HPAI, "Control zone " + id, -90, 35, 50, 1000);
+    zonesRaw.pipeInput(id, RawEvent.of(z, gen));
   }
 }

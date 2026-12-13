@@ -8,6 +8,7 @@ import io.avian.common.model.HistoryEvent;
 import io.avian.common.model.RawEvent;
 import io.avian.common.model.ResetChain;
 import io.avian.common.model.Track;
+import io.avian.common.model.Zone;
 import io.avian.common.serde.JsonSerde;
 import org.apache.kafka.common.serialization.Deserializer;
 import org.apache.kafka.common.serialization.Serdes;
@@ -16,7 +17,7 @@ import org.apache.kafka.streams.Topology;
 import org.apache.kafka.streams.state.Stores;
 
 /**
- * Three independent sub-topologies, both partition-local (no repartitioning):
+ * Four independent sub-topologies, all partition-local (no repartitioning):
  *
  * <pre>
  *   avian.sightings.raw (key h3cell|species) -> sightings counter -> avian.sightings.agg
@@ -24,6 +25,7 @@ import org.apache.kafka.streams.state.Stores;
  *   avian.effort.raw    (key h3cell)         -> effort counter    -> avian.effort.agg
  *                                                                 -> avian.history
  *   avian.tracks.raw    (key tagId)          -> track builder     -> avian.tracks.agg
+ *   avian.zones.raw     (key zoneId)         -> zone keeper       -> avian.zones.agg
  * </pre>
  *
  * <p>Built with the Processor API so each counter can feed two sinks: totals and history. The
@@ -83,6 +85,17 @@ public final class AggregatorTopology {
             Stores.persistentKeyValueStore(TrackProcessor.RESET_STORE),
             Serdes.String(), JsonSerde.of(ResetChain.class)), "track-builder");
     t.addSink(TrackProcessor.AGG_SINK, Topics.TRACKS_AGG, keySer, anySer, "track-builder");
+
+    // ---- zones (no history: zones are a live layer)
+    t.addSource("zones-source", Serdes.String().deserializer(), rawDeser, Topics.ZONES_RAW);
+    t.addProcessor("zone-keeper", ZoneProcessor::new, "zones-source");
+    t.addStateStore(Stores.keyValueStoreBuilder(
+            Stores.persistentKeyValueStore(ZoneProcessor.ZONES_STORE),
+            Serdes.String(), JsonSerde.of(Zone.class)), "zone-keeper");
+    t.addStateStore(Stores.keyValueStoreBuilder(
+            Stores.persistentKeyValueStore(ZoneProcessor.RESET_STORE),
+            Serdes.String(), JsonSerde.of(ResetChain.class)), "zone-keeper");
+    t.addSink(ZoneProcessor.AGG_SINK, Topics.ZONES_AGG, keySer, anySer, "zone-keeper");
     return t;
   }
 }
