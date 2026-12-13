@@ -46,4 +46,17 @@ class ZoneModelTest {
     assertThat(again).hasSize(4).allMatch(z -> z.kind().equals(Zone.FLYWAY));
     m.due(T0 + 70_000).forEach(z -> assertThat(ids.add(z.zoneId())).isTrue());
   }
+
+  @Test
+  void twoRunsWithoutAClearInBetweenNeverShareAZoneName() {
+    Set<String> names = new HashSet<>();
+    for (long seed : new long[] {7, 11}) {
+      ZoneModel m = new ZoneModel(seed);
+      m.due(T0); // starts the schedule
+      m.due(T0 + 60_000).stream()
+          .filter(z -> !z.kind().equals(Zone.FLYWAY)) // a flyway is the same corridor every run
+          .forEach(z -> assertThat(names.add(z.name())).as(z.name()).isTrue());
+    }
+    assertThat(names).hasSize(24);
+  }
 }

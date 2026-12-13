@@ -78,7 +78,7 @@ public final class ZoneModel {
           round(h.lat() + r * Math.sin(a))});
     }
     ring.add(ring.get(0));
-    return Zone.polygon(id("sanctuary"), Zone.SANCTUARY, sp.name() + " sanctuary " + serial, ring,
+    return Zone.polygon(id("sanctuary"), Zone.SANCTUARY, sp.name() + " sanctuary " + run + "-" + serial, ring,
         atMs);
   }
 
@@ -88,7 +88,7 @@ public final class ZoneModel {
     double lon = c.lon() + (rnd.nextDouble() - 0.5);
     double radiusKm = 30 + rnd.nextDouble() * 80;
     String id = id("hpai");
-    return Zone.circle(id, Zone.HPAI, String.format(Locale.ROOT, "Control zone %02d", serial),
+    return Zone.circle(id, Zone.HPAI, String.format(Locale.ROOT, "Control zone %s-%02d", run, serial),
         round(lon), round(lat), Math.round(radiusKm), atMs);
   }
 

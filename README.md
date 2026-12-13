@@ -39,7 +39,7 @@ Ansible (ansible-core 2.16).
 
 ## Contents
 
-1. [What changed in 0.4.1](#what-changed-in-041)
+1. [What changed in 0.5.0](#what-changed-in-050)
 1. [Start here](#start-here): [A. Lab](#a-lab-one-fresh-machine-with-internet), [B. Production](#b-production-air-gapped-rhel-810--9x-3-nodes)
 2. [How it works](#how-it-works)
 3. [Using it](#using-it)
@@ -50,6 +50,49 @@ Ansible (ansible-core 2.16).
 8. [Limits and next steps](#limits-and-next-steps)
 
 ---
+
+## What changed in 0.5.0
+
+**A Clear now empties the whole map.** Zones (flyways, sanctuaries, avian-flu control zones) are
+no longer a built-in file: the scenario player publishes them to Kafka as data, the aggregator keeps
+them under the same exactly-once and Clear rules as everything else, and a Clear removes every one
+of them (they have no species, so "keep species" never keeps a zone). After a Clear during a run,
+the player publishes a fresh set: the four flyways, then a sanctuary or control zone every 5 s, up
+to 12. History is unchanged: still kept across a Clear and marked archived.
+
+**Tracks follow a planned route.** Each tagged bird gets a continent-spanning route (300–700 km
+sideways sweeps along its flyway) published before its first fix. On the globe the route is a
+dashed arc high above the ground, and the bird's progress is a solid line drawn over it. A route
+lasts the scenario's duration; with "until stop" each leg lasts a random 20–59 s, alternating
+north and south, and each new leg starts where the last ended. The aggregator keeps a track's first
+point when it thins old points, so the line always starts where the bird started.
+
+**Layout.** The side panel is on the left, with Birds / Scenario / Layers tabs (remembered per
+browser). Globe layers have their own panel. "Expand" fills the window with the map (Esc returns);
+the globe's frame can also be dragged taller from its corner. Hexagons are named by their center,
+for example "38.90°N 77.04°W".
+
+**Zones lie on the ground.** They are draped on the globe's surface (no more extruded blocks), and
+hexagons now float 5 km up, tracks 15 km up and higher, so nothing intersects.
+
+**CPU only rendering.** A web page cannot turn off the browser's hardware acceleration, so "CPU
+only" in the Layers panel swaps the WebGL globe for a separate renderer: an orthographic globe drawn
+on a 2D canvas by the CPU (drag to turn). It also works where WebGL is missing entirely, and the
+"no WebGL" message offers it.
+
+**CPU and memory in the header.** Every app service reports its own CPU and memory every 2 s (from
+its container's cgroup, or the process outside a container) to `avian.metrics`; the view adds them
+up and also shows each machine's totals, counting each machine once. Kafka's own share is in the
+machine totals, not broken out. Detail per instance: `GET /api/resources` and the header tooltip.
+
+**Topics, API, settings.** New topics `avian.zones.raw`, `avian.zones.agg` and `avian.metrics`,
+created on start. `/api/zones` now serves the live zones; `ZONES_FILE` is gone. The scenario
+player's defaults are 24 tagged birds and 24 fixes/s. Swarm passes `NODE_NAME` to each service.
+
+**Upgrading from 0.4.1:** unzip 0.5.0 into a fresh folder and copy over only your
+`infra/ansible/inventory.ini` and your own `group_vars` edits, then `bash infra/scripts/lab.sh up`
+(lab) or rebuild the bundle (production). Existing data is kept; the new topics are created on
+start.
 
 ## What changed in 0.4.1
 
@@ -204,7 +247,7 @@ What it does. Every step is skipped when it's already done, so re-running is saf
 | 1/6 base packages | `python3.12` (Rocky/RHEL) or `python3-venv` (Ubuntu), git, curl |
 | 2/6 Ansible | ansible-core 2.16 in `./.venv-ansible`, without touching system Python |
 | 3/6 Docker Engine | Docker CE from Docker's repo, using the same Ansible role production uses. On Rocky/RHEL it removes podman first. Adds you to the `docker` group. |
-| 4/6 images | builds `avian-aggregator/app:0.4.1` (one Maven build: UI, unit tests, house rules) and pulls `apache/kafka:4.3.2` |
+| 4/6 images | builds `avian-aggregator/app:0.5.0` (one Maven build: UI, unit tests, house rules) and pulls `apache/kafka:4.3.2` |
 | 5/6 deploy | Ansible creates a one-node Swarm, labels, folders and the stack, then waits until the app answers |
 | warm-up | 15 s of simulated data, wait for it to drain, Clear, wait for the Clear |
 | 6/6 ready | prints the URL |
@@ -223,7 +266,7 @@ What it does. Every step is skipped when it's already done, so re-running is saf
 - Send your own batch of 30,000 sightings and watch the map fill:
 
   ```bash
-  sudo docker run --rm -u 10001 -v /srv/avian/inbox:/data/inbox avian-aggregator/app:0.4.1 \
+  sudo docker run --rm -u 10001 -v /srv/avian/inbox:/data/inbox avian-aggregator/app:0.5.0 \
     loadgen --count 30000 --seed 7 --inbox /data/inbox --expected /data/inbox/_expected/seed7.json
   ```
 
@@ -270,7 +313,7 @@ Ansible opens them in firewalld for you. Recommended size is 4 vCPU and 8 GB RAM
 cd ~/avian-aggregator && bash infra/scripts/lab.sh bundle
 ```
 
-This produces `dist/avian-aggregator-bundle-0.4.1.tar.gz` (and a `.sha256`) containing:
+This produces `dist/avian-aggregator-bundle-0.5.0.tar.gz` (and a `.sha256`) containing:
 
 - both images as tarballs
 - the Ansible playbooks
@@ -283,7 +326,7 @@ Move it into the air-gapped network the way your site allows.
 #### Step 2. Set up the control machine (any one of the three nodes works)
 
 ```bash
-tar xzf avian-aggregator-bundle-0.4.1.tar.gz && cd avian-aggregator-bundle-0.4.1
+tar xzf avian-aggregator-bundle-0.5.0.tar.gz && cd avian-aggregator-bundle-0.5.0
 sudo dnf install -y python3.12                      # from your AppStream mirror
 python3.12 -m venv ~/ansible-venv
 ~/ansible-venv/bin/pip install --no-index --find-links offline/ansible-wheels "ansible-core>=2.16,<2.17"
@@ -364,7 +407,7 @@ docker node update --label-add avian.kafka-3=true <node3>
 
 # every node
 sudo dnf install -y offline/docker-packages/el$(rpm -E %rhel)/*.rpm && sudo systemctl enable --now docker
-gunzip -c images/avian-aggregator-app-0.4.1.tar.gz | docker load
+gunzip -c images/avian-aggregator-app-0.5.0.tar.gz | docker load
 gunzip -c images/apache_kafka_4.3.2.tar.gz | docker load
 sudo install -d -o 1000 -g 1000 /srv/avian/kafka-<N>             # the broker id pinned to this node
 sudo install -d -o 10001 -g 10001 /srv/avian/inbox/sightings      # ingest node only
@@ -404,6 +447,11 @@ flowchart LR
 | `avian.effort.raw` | 12 | delete, 7 days | `h3cell` | Checklists (observer effort) and RESET markers |
 | `avian.effort.agg` | 12 | compact | `h3cell` | Latest effort per hexagon: checklists, minutes |
 | `avian.history` | 12 | delete, 25 h | `gen\|bucket\|cell\|species` | 10 s bucket deltas and Clear markers |
+| `avian.tracks.raw` | 12 | delete, 7 days | tag id | GPS fixes, planned routes and RESET markers |
+| `avian.tracks.agg` | 12 | compact | tag id | Latest track per bird: route, recent fixes, fix count |
+| `avian.zones.raw` | 12 | delete, 7 days | zone id | Published zones and RESET markers |
+| `avian.zones.agg` | 12 | compact | zone id | Latest of each zone; tombstones after a Clear |
+| `avian.metrics` | 1 | compact + delete, 1 h | `service/instance` | CPU and memory samples, every 2 s |
 
 Every topic has replication factor 3 with `min.insync.replicas=2`, so any one broker can be down
 and writes, including transactions, keep working.
@@ -571,13 +619,13 @@ up the new generation. Max 50,000 sightings/s.
 ### GPS tracks
 
 A third source: telemetry from tagged birds, one row per GPS fix, keyed by tag id. All of a bird's
-fixes land on one partition, in order. The aggregator keeps each tag's last 120 fixes, plus a count
-of every fix, in the compacted `avian.tracks.agg`, under the same exactly-once and Clear rules. A
+fixes land on one partition, in order. The aggregator keeps up to 120 points per tag (thinning older
+ones, always keeping the first) plus a count of every fix, in the compacted `avian.tracks.agg`, under the same exactly-once and Clear rules. A
 tag's species decides whether a Clear keeps its track.
 
-The simulator gives every tag a fixed identity (species, flyway, offset), regardless of the run's
-seed. Its position is a function of the clock, shuttling along its flyway every 30–60 minutes, so a
-test file, the scenario player and a restart all extend the same paths smoothly.
+Each tag has a fixed identity (species, flyway) and flies planned routes: a `ROUTE` record with the
+whole path is sent before the leg's first fix, and the fixes then move along it. A route lasts the
+scenario's duration; with "until stop", legs last a random 20–59 s and alternate direction.
 
 ### The 3D globe
 
@@ -589,13 +637,13 @@ deliberately bare:
   internet.
 - **It draws only when something changes** (request-render mode). An idle globe uses no CPU.
 - **Heavy layers are single draw calls:** every hexagon is one Primitive, built without web
-  workers; tracks are one polyline collection plus one point collection; zones are a handful of
-  entities.
+  workers; tracks are dashed route arcs plus solid progress lines and one point collection; zones are
+  ground primitives draped on the surface.
 - **Software rendering is detected** from the WebGL renderer name (SwiftShader, llvmpipe, WARP…). In
   that case the low profile turns on: 60% resolution and no MSAA or order-independent translucency.
   Hexagons are merged into their parents and colored by density, so the colors keep the same scale.
-  Tracks are shortened, zones are flat and rebuilds are slower. "Auto / Low / Full" in the panel
-  overrides it.
+  Tracks are shortened and rebuilds are slower (a Clear still empties the globe at once). "Auto /
+  Low / Full / CPU only" in the Layers panel overrides it.
 - **Why the CesiumJS engine and not Resium:** Resium's single bundle references about 70 Cesium
   classes (KML, CZML, 3D Tiles, glTF, Google imagery) at load time, so it pulls in nearly all of
   Cesium (4.7 MB minified here). A 60-line React context over `@cesium/engine` does the same job at
@@ -608,15 +656,17 @@ deliberately bare:
 | Chrome / Edge on Windows | Software WebGL (WARP) is used automatically |
 | Chrome / Edge on Linux | Start with `--enable-unsafe-swiftshader`, or set the `EnableUnsafeSwiftShader` policy |
 | Firefox | Uses Mesa llvmpipe when no GPU is present |
-| No WebGL at all | The globe says so and how to enable it; the 2D map works everywhere |
+| No WebGL at all | The globe offers the **CPU only** renderer (a 2D canvas, no WebGL); the 2D map works everywhere |
 
 ### Zones
 
-`GET /api/zones` serves GeoJSON with three kinds of fictional zone: `flyway` (polygons),
-`hpai` (avian-flu control zones: a Point plus `radiusKm`, drawn as translucent cylinders) and
-`sanctuary` (polygons, drawn as translucent blocks). The panel shows live sightings inside each one,
-by hexagon center. To use your own, point `ZONES_FILE` (view service) at a GeoJSON file. It is
-re-read on every page load, and either ring direction works.
+Zones are data. The scenario player publishes them to `avian.zones.raw`; the aggregator keeps the
+latest of each in the compacted `avian.zones.agg`, and a Clear deletes them all. There are three
+kinds, all fictional: `flyway` (corridors 220 km either side of a flyway), `sanctuary` (polygons)
+and `hpai` (avian-flu control zones: a center plus `radiusKm`). Each is draped on the ground. The
+Layers panel shows live sightings inside each one, by hexagon center. `GET /api/zones` returns the
+live set as GeoJSON. To publish your own, send a `ZONE` event to `avian.zones.raw` (schema:
+`raw-event.schema.json`).
 
 ### Schema Registry and the web console
 
@@ -718,7 +768,7 @@ explains. **Adding another source** is one entry under `sources:` in `config/ing
 ### Generating test data
 
 ```bash
-docker run --rm -u 10001 -v /srv/avian/inbox:/data/inbox avian-aggregator/app:0.4.1 \
+docker run --rm -u 10001 -v /srv/avian/inbox:/data/inbox avian-aggregator/app:0.5.0 \
   loadgen --count 30000 --seed 42 --inbox /data/inbox --expected /data/inbox/_expected/seed42.json
 ```
 
@@ -736,10 +786,11 @@ effort (the oracle) next to them. Use `--no-effort` for sightings only.
 | `GET /api/snapshot` | The full state as JSON |
 | `GET /api/stats` | Totals, reset progress, which replica answered, `pipeline` (`processedPerSecond`, `backlog`) and `stream` (`clients`, `connects`, `drops`, `lastDropReason`) |
 | `POST /api/reset` | Clear for everyone (no auth in this prototype, by design). Optional body `{"retainSpecies": ["Mallard"]}` keeps those species |
-| `GET /api/zones` | The globe's zones as GeoJSON (`ZONES_FILE` overrides the built-in set) |
+| `GET /api/zones` | The live zones as GeoJSON (empty after a Clear until something publishes more) |
+| `GET /api/resources` | CPU and memory: app totals, machine totals (each machine once) and every instance's last sample |
 | `GET /api/history/timeline?from=&to=&points=&fit=true` | Activity per step and Clear markers (epoch ms). With `fit`, `fromMs` starts just before the first activity or Clear in range (`requestedFromMs` keeps what was asked) |
 | `GET /api/history/map?at=` | The map at that moment: cells, effort, `archived` flag |
-| `GET /api/scenario`, `POST /api/scenario/start`, `POST /api/scenario/stop` | Scenario player (proxied to ingest). Start body: `{"mode":"KAFKA"\|"FILES","rate":5000,"durationSeconds":60}`, optional `"fixesPerSecond":20,"tags":200` (GPS) and `"autoResetAtSeconds":30,"retainSpecies":[...],"stragglers":500`. Status includes `sentPerSecond` (5 s average), `inboxWaitingFiles`, `sentFixes` and `autoReset` |
+| `GET /api/scenario`, `POST /api/scenario/start`, `POST /api/scenario/stop` | Scenario player (proxied to ingest). Start body: `{"mode":"KAFKA"\|"FILES","rate":5000,"durationSeconds":60}`, optional `"fixesPerSecond":24,"tags":24` (GPS, the defaults) and `"autoResetAtSeconds":30,"retainSpecies":[...],"stragglers":500`. Status includes `sentPerSecond` (5 s average), `inboxWaitingFiles`, `sentFixes` and `autoReset` |
 | `GET /api/scenario/expected` | What the map must show once the run's data is processed (cells, effort, tracks), with `valid` |
 | `GET /api/scenario/species` | Species the simulator produces |
 | `GET /admin/healthcheck`, `/admin/metrics` | Dropwizard admin |
@@ -770,46 +821,55 @@ leakage can never fix themselves.
 
 All comparisons cover effort too: checklists and minutes per hexagon.
 
-Results from the 0.4.1 run (the restructured code): a fresh 3-broker Kafka 4.3.2 cluster, 12
+Results from the 0.5.0 run (with zones, planned routes and CPU/memory reporting, and the
+oracle checking every zone, route start and track): a fresh 3-broker Kafka 4.3.2 cluster, 12
 partitions, 2 aggregator replicas, 2 view replicas, everything on **one 2-vCPU VM**
 (`app/tools/dev-local.sh test all --scenario-rate 3000`):
 
 ```
 PASS clean: 30000 sightings, exact counts on every replica
-  http://localhost:8081        exact match after 20.09s (deadline 60.0s)
+  http://localhost:8081        exact match after  9.96s (deadline 60.0s)
 PASS chaos: exact counts with an aggregator killed mid-stream
-  http://localhost:8081        exact match after 20.46s (deadline 60.0s)
+  http://localhost:8081        exact match after 25.30s (deadline 60.0s)
 PASS reset-midflight: nothing sent before a reset is counted after it
-  http://localhost:8081        exact match after  4.97s (deadline 60.0s)
-  at A                             exact (1960 keys, archived=True)
-  at A+B                           exact (3122 keys, archived=True)
-  just before Clear (archived)     exact (3122 keys, archived=True)
-  after Clear: C only              exact (1409 keys, archived=False)
+  http://localhost:8081        exact match after  7.05s (deadline 60.0s)
+  at A                             exact (1902 keys, archived=True)
+  at A+B                           exact (3062 keys, archived=True)
+  just before Clear (archived)     exact (3062 keys, archived=True)
+  after Clear: C only              exact (1384 keys, archived=False)
 PASS history: the map at every moment, across a Clear, matches exactly
-  KAFKA  target 3000/s for 10s: sent 30000 sightings (2983/s achieved), counted 30000, exact
-  FILES  target 3000/s for 10s: sent 29989 sightings (2982/s achieved), counted 29989, exact
+  http://localhost:8081        exact match after  0.00s (deadline 60.0s)
+  KAFKA  target 3000/s for 10s: sent 24533 sightings (2385/s achieved), counted 24533, exact, all counted 15.7s after start
+  FILES  target 3000/s for 10s: sent 29943 sightings (2983/s achieved), counted 29943, exact, all counted 16.5s after start
 PASS scenario-tool: direct-to-Kafka and files-to-inbox, map == sent, exactly
+  http://localhost:8081        exact match after  0.00s (deadline 60.0s)
   case  mode   kept species                        at s   before    after   dropped  kept-old  result
-  #1    KAFKA  (none: full Clear)                     8    25902    24006      1438         0  exact
-  #2    KAFKA  American Robin, Northern Cardinal      8    25700    24083       969       431  exact
-  #3    FILES  (none: full Clear)                     8    22998    23996         0         0  exact
-  #4    FILES  Mallard                                8    22995    23974         0       442  exact
-  #5*   KAFKA  American Robin                         8    25700    24127       530       128  exact
-  #6    KAFKA  Florida Scrub-jay, Greater Roadrun     2     7854    42146      1390        15  exact
-  #7    FILES  Snowy Egret                            7    19998    26991         0        56  exact
-  #8    KAFKA  (none: full Clear)                     6    19953    29451      1385         0  exact
-  #9    FILES  Northern Cardinal, Sandhill Crane,     2     5000    41992       963      1063  exact
-  #10   KAFKA  Florida Scrub-jay, Painted Bunting     6    19700    30302      1370        35  exact
-  #11   FILES  Common Loon, Greater Roadrunner, N     2     5000    41974         0      1073  exact
+  #1    KAFKA  (none: full Clear)                     8    25465    23986      1427         0  exact
+  #2    KAFKA  American Robin, Northern Cardinal      8    25963    23604       976       419  exact
+  #3    FILES  (none: full Clear)                     8    22996    23993         0         0  exact
+  #4    FILES  Mallard                                8    22938    23968         0       435  exact
+  #5*   KAFKA  American Robin                         8    25754    23914       867       211  exact
+  #6    KAFKA  Florida Scrub-jay, Greater Roadrun     2     7849    41981      1390        15  exact
+  #7    FILES  Snowy Egret                            7    19998    29137         0        37  exact
+  #8    KAFKA  (none: full Clear)                     6    19742    30055      1404         0  exact
+  #9    FILES  Northern Cardinal, Sandhill Crane,     2     5000    41982         0      1057  exact
+  #10   KAFKA  Florida Scrub-jay, Painted Bunting     6    19831    29842      1365        41  exact
+  #11   FILES  Common Loon, Greater Roadrunner, N     2     5000    38969       740      1078  exact
   (* = an aggregator replica was killed 1.0s after the Clear)
 PASS autoreset: a Clear in the middle of a run leaks nothing, on every replica
+  http://localhost:8081        exact match after  0.00s (deadline 60.0s)
 ```
 
 "before" and "after" are sightings the player sent on each side of the Clear. "dropped" is
 old-generation records the aggregators refused. "kept-old" is old-generation records of a kept
 species that were still counted. In files mode the ingester removes most of them itself
 (`droppedByReset`); the aggregators only see a chunk the ingester committed in the moment before it
-noticed the Clear (run #9), and refuse its rows of species the Clear didn't keep.
+noticed the Clear (run #11 here), and refuse its rows of species the Clear didn't keep.
+
+On this 2-vCPU box the direct-to-Kafka player reached 2,385/s of its 3,000/s target: it shares two
+cores with three brokers, four app replicas, the GPS tracks, zones and CPU sampling, and it records
+what it actually sent, so the comparison is still exact. The clean 30,000-sighting run is counted
+on every replica in 10 s.
 
 (In reset-midflight, `discarded/` is empty when the ingester had already finished the pre-reset
 files before the Clear; either way none of them is counted after it.)
@@ -1031,7 +1091,7 @@ All services read `${VAR:-default}` from their YAML, so the image never needs re
 | `KAFKA_RAW_RETENTION_HOURS` | 168 | all (raw topics' `retention.ms` at creation) |
 | `KAFKA_QUOTA_PRODUCER_BYTES_PER_SEC` / `KAFKA_QUOTA_CONSUMER_BYTES_PER_SEC` | 0 / 0 | all (default client quotas; 0 removes them) |
 | `SCHEMA_REGISTRY_URL` | empty | ingest: registers the topic schemas when set |
-| `ZONES_FILE` | empty | view: GeoJSON replacing the built-in zones |
+| `NODE_NAME` | hostname | all apps: which machine a CPU/memory sample is from; Swarm sets it from the node |
 | `INSTANCE_ID` | 1 | ingest, view: part of the `transactional.id`; Swarm sets it from the task slot |
 | `INBOX_ROOT` | `/data/inbox` | ingest |
 | `H3_RESOLUTION` | 4 | ingest, loadgen |
