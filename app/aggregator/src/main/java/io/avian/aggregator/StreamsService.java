@@ -1,5 +1,6 @@
 package io.avian.aggregator;
 
+import io.avian.common.ControlFollower;
 import io.avian.common.TopicBootstrap;
 import io.dropwizard.lifecycle.Managed;
 import java.time.Duration;
@@ -22,6 +23,8 @@ public final class StreamsService implements Managed {
 
   private final AggregatorConfiguration cfg;
   private KafkaStreams streams;
+  // The clears committed so far, so counters can skip records a clear is about to erase.
+  private ControlFollower control;
 
   public StreamsService(AggregatorConfiguration cfg) {
     this.cfg = cfg;
@@ -62,7 +65,9 @@ public final class StreamsService implements Managed {
   @Override
   public void start() {
     TopicBootstrap.ensureTopics(cfg.getKafka());
-    streams = new KafkaStreams(AggregatorTopology.build(), streamsProps(cfg));
+    ChangelogSettings.applyToExisting(cfg.getKafka(), cfg.getApplicationId());
+    control = new ControlFollower(cfg.getKafka(), "aggregator").start();
+    streams = new KafkaStreams(AggregatorTopology.build(control::chain), streamsProps(cfg));
     streams.setUncaughtExceptionHandler(e -> {
       LOG.error("Stream thread died; replacing it", e);
       return StreamsUncaughtExceptionHandler.StreamThreadExceptionResponse.REPLACE_THREAD;
@@ -80,6 +85,9 @@ public final class StreamsService implements Managed {
   public void stop() {
     if (streams != null) {
       streams.close(Duration.ofSeconds(30));
+    }
+    if (control != null) {
+      control.close();
     }
   }
 

@@ -30,8 +30,8 @@ final class SightingCountProcessor extends AbstractGenerationalCounter<CellCount
   static final AtomicLong COUNTED = new AtomicLong();
   private long keyMismatchWarnings;
 
-  SightingCountProcessor() {
-    super(COUNTS_STORE, RESET_STORE, PENDING_STORE, AGG_SINK, HISTORY_SINK);
+  SightingCountProcessor(ClearsAhead ahead) {
+    super(COUNTS_STORE, RESET_STORE, PENDING_STORE, AGG_SINK, HISTORY_SINK, ahead);
   }
 
   @Override

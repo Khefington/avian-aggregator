@@ -23,9 +23,9 @@ import org.slf4j.LoggerFactory;
  * The shared counting logic behind the aggregator's counts: bird sightings and birding effort.
  * (Terms like generation, partition and tombstone are explained in docs/glossary.md.)
  *
- * Each partition keeps its own list of Clears. A record from the current generation always counts.
- * A record from an earlier generation counts only if every Clear since then retained its species;
- * anything else is late mail from before the wipe and is thrown away.
+ * Each partition keeps its own list of Clears. A record from the current generation counts unless
+ * a committed Clear further down the partition will erase it anyway (see ClearsAhead). A record
+ * from an earlier generation counts only if every Clear since then retained its species.
  *
  * When the Clear marker itself arrives, this class erases every total that wasn't kept (sending a
  * tombstone so the views drop it too), copies the retained totals into the new generation, and from
@@ -36,7 +36,7 @@ import org.slf4j.LoggerFactory;
  * topics): current totals go to the aggregate sink, which the views read; the 10-second buckets and
  * Clear markers go to the history sink.
  *
- * @param <V> what is stored for each key, for example a sighting count or an effort bucket
+ * @param <V> what is stored for each key, for example a sighting count or an effort total
  */
 abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEvent, String, Object> {
   private static final Logger LOG = LoggerFactory.getLogger(AbstractGenerationalCounter.class);
@@ -57,6 +57,7 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
   private final String pendingStore;
   private final String aggChild;
   private final String historyChild;
+  private final ClearsAhead ahead;
 
   protected ProcessorContext<String, Object> ctx;
   protected KeyValueStore<String, V> counts;
@@ -67,7 +68,8 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
   private HistoryBuffer history;
 
   AbstractGenerationalCounter(String countsStore, String generationStore, String pendingStore,
-      String aggChild, String historyChild) {
+      String aggChild, String historyChild, ClearsAhead ahead) {
+    this.ahead = ahead;
     this.countsStore = countsStore;
     this.generationStore = generationStore;
     this.pendingStore = pendingStore;
@@ -111,6 +113,11 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
         DROPPED_PRE_RESET.incrementAndGet();
         return;
       }
+    }
+    if (ahead.erases(chain, speciesOf(event), msg.timestamp())) {
+      return; // a committed clear further down this partition will erase it (see ClearsAhead)
+    }
+    if (event.resetGen() != chain.current()) {
       RETAINED_IN_FLIGHT.incrementAndGet();
     }
     count(msg, event, chain.current(), msg.timestamp() - msg.timestamp() % BUCKET_MS);

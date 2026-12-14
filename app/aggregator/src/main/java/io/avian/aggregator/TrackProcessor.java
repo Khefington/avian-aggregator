@@ -21,8 +21,8 @@ final class TrackProcessor extends AbstractGenerationalCounter<Track> {
 
   static final AtomicLong COUNTED = new AtomicLong();
 
-  TrackProcessor() {
-    super(TRACKS_STORE, RESET_STORE, null, AGG_SINK, null);
+  TrackProcessor(ClearsAhead ahead) {
+    super(TRACKS_STORE, RESET_STORE, null, AGG_SINK, null, ahead);
   }
 
   @Override

@@ -145,6 +145,10 @@ export interface ScenarioStatus {
   sentBirds: number;
   sentChecklists: number;
   sentMinutes: number;
+  /** Every record the run sent: sightings, checklists, GPS fixes, routes and zones. */
+  sentRecords: number;
+  /** sentRecords per second over the whole run; kept after the run stops, until the next starts. */
+  averagePerSecond: number;
   /** Sightings sent per second, averaged over 5 seconds (the same way as processedPerSecond). */
   sentPerSecond: number;
   filesWritten: number;

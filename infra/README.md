@@ -134,6 +134,7 @@ the warm-up. With 2 CPUs the cold run takes 34–40 s and warm runs about 20 s.
 | Port 8080 already in use | Add `avian_http_port=8090` under `[swarm:vars]` in `infra/ansible/inventory.lab-local.ini`, then re-run `up` |
 | Header says "reconnected N×", or the browser shows many `stream` requests | `curl -s localhost:8080/api/stats` → `stream.lastDropReason` says why. `sudo docker service ps avian_view avian_ingest` shows whether Swarm restarted a service (e.g. a failed health check under heavy load) |
 | Backlog keeps growing ("falling behind") | The scenario rate is above what this machine sustains; lower it. See [How much data can it take?](../app/tools/README.md#how-much-data-can-it-take) |
+| "Clear in progress" takes a while | Each partition applies a clear when its clear marker arrives, behind any backlog. Records the clear will erase are read and skipped rather than counted, so it takes about as long as reading the backlog (about 10,000 records/s on 2 vCPUs). Right after an aggregator restarts, its partitions first restore their state stores (seconds). `curl -s localhost:8080/api/stats` shows `reset.partitionsReset` of `partitionCount`; each aggregator's `/api/status` shows `skippedAheadOfClear` |
 
 ---
 

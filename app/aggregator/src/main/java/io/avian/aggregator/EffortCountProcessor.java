@@ -22,8 +22,8 @@ final class EffortCountProcessor extends AbstractGenerationalCounter<EffortCount
 
   static final AtomicLong COUNTED = new AtomicLong();
 
-  EffortCountProcessor() {
-    super(COUNTS_STORE, RESET_STORE, PENDING_STORE, AGG_SINK, HISTORY_SINK);
+  EffortCountProcessor(ClearsAhead ahead) {
+    super(COUNTS_STORE, RESET_STORE, PENDING_STORE, AGG_SINK, HISTORY_SINK, ahead);
   }
 
   /** Effort is per hexagon, not per species, so a Clear never retains it. */

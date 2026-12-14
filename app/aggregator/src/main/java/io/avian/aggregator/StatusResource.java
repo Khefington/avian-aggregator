@@ -22,16 +22,17 @@ public class StatusResource {
 
   @GET
   public Map<String, Object> status() throws Exception {
-    return Map.of(
-        "host", InetAddress.getLocalHost().getHostName(),
-        "state", service.state().name(),
-        "activePartitions", service.activePartitions(),
-        "standbyPartitions", service.standbyPartitions(),
-        "counted", SightingCountProcessor.COUNTED.get(),
-        "checklistsCounted", EffortCountProcessor.COUNTED.get(),
-        "fixesCounted", TrackProcessor.COUNTED.get(),
-        "zonesCounted", ZoneProcessor.COUNTED.get(),
-        "droppedPreReset", AbstractGenerationalCounter.DROPPED_PRE_RESET.get(),
-        "retainedInFlight", AbstractGenerationalCounter.RETAINED_IN_FLIGHT.get());
+    return Map.ofEntries(
+        Map.entry("host", InetAddress.getLocalHost().getHostName()),
+        Map.entry("state", service.state().name()),
+        Map.entry("activePartitions", service.activePartitions()),
+        Map.entry("standbyPartitions", service.standbyPartitions()),
+        Map.entry("counted", SightingCountProcessor.COUNTED.get()),
+        Map.entry("checklistsCounted", EffortCountProcessor.COUNTED.get()),
+        Map.entry("fixesCounted", TrackProcessor.COUNTED.get()),
+        Map.entry("zonesCounted", ZoneProcessor.COUNTED.get()),
+        Map.entry("droppedPreReset", AbstractGenerationalCounter.DROPPED_PRE_RESET.get()),
+        Map.entry("retainedInFlight", AbstractGenerationalCounter.RETAINED_IN_FLIGHT.get()),
+        Map.entry("skippedAheadOfClear", ClearsAhead.SKIPPED.get()));
   }
 }

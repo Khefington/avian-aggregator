@@ -107,7 +107,9 @@ public class ApiResource {
         throw new WebApplicationException("Body must be JSON: " + e.getOriginalMessage(), 400);
       }
     }
-    return resets.reset(retain);
+    ResetMarker clear = resets.reset(retain);
+    view.published(clear);
+    return clear;
   }
 
   private static String hostname() {

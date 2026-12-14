@@ -112,6 +112,18 @@ simulated tags (same bird in every run, continuous paths); and the rate math.
 
 ---
 
+### Clearing under load
+
+A clear waits only for each partition to read up to its clear marker: records ahead of the marker
+that the clear will erase are skipped, not counted (`ClearsAhead` in the aggregator). Measured on
+the 2-vCPU dev cluster (2 aggregators, 2 views) right after a 45-second scenario at 4,000
+sightings/s, more than this machine can count:
+
+| Situation when Clear was pressed | All 48 partitions cleared after |
+|---|---|
+| 89,000 records waiting in Kafka | 6.5 s |
+| Both aggregators just killed and restarted (state restored from changelogs) | 13.4 s |
+
 ### How much data can it take?
 
 Measured on the same single 2-vCPU VM (3 brokers, 2 aggregators, 1 view, all sharing two cores),

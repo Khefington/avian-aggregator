@@ -9,6 +9,7 @@ import io.avian.common.model.AggEventType;
 import io.avian.common.model.AggKey;
 import io.avian.common.model.CellCount;
 import io.avian.common.model.EffortCount;
+import io.avian.common.model.ResetMarker;
 import io.avian.view.ViewConfiguration;
 import io.dropwizard.lifecycle.Managed;
 import java.util.Collection;
@@ -38,6 +39,8 @@ public final class AggregateView implements Managed {
 
   private AggregateConsumer consumer;
   private ControlFollower control;
+  // A clear this view just published, until its ControlFollower has read it back from Kafka.
+  private volatile ResetMarker published;
   private volatile long lastUpdateAtMs;
 
   public AggregateView(ViewConfiguration cfg) {
@@ -135,13 +138,27 @@ public final class AggregateView implements Managed {
 
   /** The latest Clear requested (in the order they were sent), 0 if never cleared. */
   public long currentResetId() {
-    return control.currentResetId();
+    ResetMarker m = latestClear();
+    return m == null ? 0 : m.resetId();
   }
 
   /** Species the current Clear retained (empty if it cleared everything or there was none). */
   public List<String> currentRetain() {
-    var m = control.latest();
+    ResetMarker m = latestClear();
     return m == null ? List.of() : m.retainSpecies();
+  }
+
+  /** Called as soon as this view publishes a clear, so its progress shows from the first moment. */
+  public void published(ResetMarker clear) {
+    published = clear;
+  }
+
+  private ResetMarker latestClear() {
+    ResetMarker p = published;
+    if (p != null && control.chain().markers().stream().noneMatch(m -> m.resetId() == p.resetId())) {
+      return p; // not read back from avian.control yet
+    }
+    return control.latest();
   }
 
   /**

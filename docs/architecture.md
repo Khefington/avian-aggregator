@@ -229,6 +229,9 @@ classDiagram
       ~add(delta)
       ~flush()
     }
+    class ClearsAhead {
+      ~erases(partition, species, recordTimestamp) boolean
+    }
   }
   namespace view {
     class ApiResource {
@@ -279,6 +282,8 @@ classDiagram
   AbstractGenerationalCounter <|-- ZoneProcessor
   AbstractGenerationalCounter --> HistoryBuffer
   AbstractGenerationalCounter --> ResetChain
+  AbstractGenerationalCounter --> ClearsAhead
+  ClearsAhead --> ControlFollower
   ApiResource --> LiveUpdates
   ApiResource --> ResetPublisher
   AggregateConsumer --> AggregateView
@@ -315,6 +320,10 @@ sequenceDiagram
   RP->>K1: clear marker into every partition
   RP->>KC: clear record
   Note over RP,KC: one transaction: every partition gets the marker, or none does
+  API->>AV: published(clear): progress shows at once
+
+  KC->>GC: the aggregator's ControlFollower sees the committed clear
+  Note over GC: until the marker arrives, ClearsAhead.erases() skips records<br/>the clear will erase (species it doesn't retain), so a backlog<br/>is read, not counted
 
   K1->>GC: process(msg) with the clear marker
   GC->>GC: reset(msg, marker)

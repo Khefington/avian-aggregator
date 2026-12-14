@@ -18,8 +18,8 @@ final class ZoneProcessor extends AbstractGenerationalCounter<Zone> {
 
   static final AtomicLong COUNTED = new AtomicLong();
 
-  ZoneProcessor() {
-    super(ZONES_STORE, RESET_STORE, null, AGG_SINK, null);
+  ZoneProcessor(ClearsAhead ahead) {
+    super(ZONES_STORE, RESET_STORE, null, AGG_SINK, null, ahead);
   }
 
   @Override

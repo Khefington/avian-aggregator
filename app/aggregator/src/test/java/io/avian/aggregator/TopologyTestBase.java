@@ -7,6 +7,7 @@ import io.avian.common.model.Checklist;
 import io.avian.common.model.Fix;
 import io.avian.common.model.HistoryEvent;
 import io.avian.common.model.RawEvent;
+import io.avian.common.model.ResetChain;
 import io.avian.common.model.ResetMarker;
 import io.avian.common.model.RoutePlan;
 import io.avian.common.model.Sighting;
@@ -47,6 +48,8 @@ abstract class TopologyTestBase {
   protected TestOutputTopic<String, AggEvent> tracksAgg;
   protected TestInputTopic<String, RawEvent> zonesRaw;
   protected TestOutputTopic<String, AggEvent> zonesAgg;
+  // The clears the aggregator's ControlFollower has seen; commit() adds to it.
+  protected ResetChain committed = ResetChain.empty();
 
   @BeforeEach
   void setUp() throws Exception {
@@ -56,7 +59,7 @@ abstract class TopologyTestBase {
     p.put(StreamsConfig.STATE_DIR_CONFIG, Files.createTempDirectory("streams").toString());
     // Same RocksDB memory settings as in production, so a broken setting fails here first.
     p.put(StreamsConfig.ROCKSDB_CONFIG_SETTER_CLASS_CONFIG, BoundedRocksDb.class.getName());
-    driver = new TopologyTestDriver(AggregatorTopology.build(), p, T0);
+    driver = new TopologyTestDriver(AggregatorTopology.build(() -> committed), p, T0);
     var rawSer = JsonSerde.of(RawEvent.class).serializer();
     raw = driver.createInputTopic(Topics.RAW, Serdes.String().serializer(), rawSer, T0,
         Duration.ofMillis(1));
@@ -99,6 +102,14 @@ abstract class TopologyTestBase {
     for (TestInputTopic<String, RawEvent> topic : List.of(raw, effortRaw, tracksRaw, zonesRaw)) {
       topic.pipeInput("__reset__", RawEvent.of(new ResetMarker(id, "test", 12, List.of(retain))));
     }
+  }
+
+  /**
+   * A clear that is committed (the ControlFollower has seen it on avian.control) but whose markers
+   * haven't reached the partitions yet; reset(id) sends them.
+   */
+  protected void commit(long id, String... retain) {
+    committed = committed.append(new ResetMarker(id, "test", 12, List.of(retain)));
   }
 
   protected void checklist(String id, String cell, int minutes, long gen) {

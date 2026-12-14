@@ -132,6 +132,9 @@ export function ScenarioPanel({ scenario, pipeline }: Props) {
         <div><dt>Sent</dt><dd>{fmt.format(running ? status!.sentPerSecond : 0)}/s</dd></div>
         <div><dt>Processed</dt><dd>{fmt.format(pipeline?.processedPerSecond ?? 0)}/s</dd></div>
         <div><dt>Sent total</dt><dd>{fmt.format(sent)}</dd></div>
+        <div title="Every record the run sent (sightings, checklists, GPS fixes, routes, zones) divided by its running time. Kept until the next run starts.">
+          <dt>Run average</dt><dd>{status?.runId ? `${fmt.format(status.averagePerSecond)}/s` : "–"}</dd>
+        </div>
         <div title="Sighting records in Kafka the aggregator hasn't processed yet (consumer lag)">
           <dt>Backlog in Kafka</dt><dd>{backlog === null ? "–" : fmt.format(backlog)}</dd>
         </div>
