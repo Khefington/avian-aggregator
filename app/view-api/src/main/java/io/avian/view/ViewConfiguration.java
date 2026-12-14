@@ -13,7 +13,7 @@ public class ViewConfiguration extends Configuration {
 
   @Valid @NotNull private KafkaSettings kafka = new KafkaSettings();
 
-  /** A fixed id for each copy of the view; part of its Clear sender's transaction name. */
+  /** A fixed id for each instance of the view; part of its Clear sender's transaction name. */
   @NotEmpty private String instanceId = "1";
 
   /**

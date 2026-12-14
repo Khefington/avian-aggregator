@@ -5,10 +5,10 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 /**
  * The running totals for one species in one hexagon.
  *
- * @param sightings how many sighting reports
- * @param birds how many birds those reports saw in all
+ * @param sightings how many sighting records
+ * @param birds how many birds those records saw in all
  * @param lastObservedAtMs the latest time a bird was seen (ms since 1970)
- * @param sightingsSinceClear empty unless a Clear kept this species; then the sightings counted
+ * @param sightingsSinceClear empty unless a Clear retained this species; then the sightings counted
  *   since that Clear. Needed because effort starts again at every Clear, and "birds per hour of
  *   looking" must compare the same period.
  * @param birdsSinceClear like sightingsSinceClear, but for birds
@@ -33,14 +33,14 @@ public record CellCount(String cell, String species, long sightings, long birds,
   }
 
   /**
-   * The same totals carried into a new round by a Clear: the "since Clear" counters start again at
-   * zero.
+   * The same totals carried into a new generation by a Clear: the "since Clear" counters start
+   * again at zero.
    */
   public CellCount carriedThroughClear() {
     return new CellCount(cell, species, sightings, birds, lastObservedAtMs, 0L, 0L);
   }
 
-  /** Birds counted since the last Clear (all of them, if a Clear never kept this species). */
+  /** Birds counted since the last Clear (all of them, if a Clear never retained this species). */
   public long birdsForEffort() {
     return birdsSinceClear == null ? birds : birdsSinceClear;
   }

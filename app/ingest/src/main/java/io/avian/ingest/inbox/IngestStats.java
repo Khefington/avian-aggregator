@@ -13,7 +13,7 @@ public final class IngestStats {
   final AtomicLong rejected = new AtomicLong();
   final AtomicLong transactions = new AtomicLong();
   /**
-   * Rows from files sent before a Clear, thrown away because the Clear didn't keep their species.
+   * Rows from files sent before a Clear, thrown away because the Clear didn't retain their species.
    */
   final AtomicLong droppedByReset = new AtomicLong();
   final AtomicReference<FileReport> lastFile = new AtomicReference<>();

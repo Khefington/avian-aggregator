@@ -59,7 +59,7 @@ class CountingAndResetTest extends TopologyTestBase {
     // Late arrivals from before the Clear (for example, sent just before it): thrown away.
     send(sighting("84a", "Robin", 5), 0);
     send(sighting("84c", "Hawk", 1), 0);
-    // New reports sent after the Clear: counted from zero.
+    // New records sent after the Clear: counted from zero.
     send(sighting("84a", "Robin", 2), 111);
 
     Map<String, AggEvent> counts = materialize(agg);

@@ -21,7 +21,9 @@ final class ScenarioOutput {
     return kafka;
   }
 
-  /** Sends the batch stamped with round gen, and returns how many inbox files were written. */
+  /**
+   * Sends the batch stamped with the generation gen, and returns how many inbox files were written.
+   */
   int send(ScenarioMode mode, String runId, ScenarioBatch b, long gen) throws IOException {
     if (mode == ScenarioMode.KAFKA) {
       kafka.send(b, gen);

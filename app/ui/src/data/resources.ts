@@ -1,5 +1,6 @@
 /**
- * One copy of a service's CPU and memory, and its machine's (same as ResourceSample on the server).
+ * One instance of a service's CPU and memory, and its machine's (same as ResourceSample on the
+ * server).
  */
 export interface ResourceSample {
   service: string;

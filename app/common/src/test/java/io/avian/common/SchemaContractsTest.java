@@ -27,8 +27,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks that every kind of message the services send matches the format (schema) registered for
- * its topic.
+ * Checks that every kind of record the services send matches the format (schema) registered for its
+ * topic.
  */
 class SchemaContractsTest {
   private static final JsonSchemaFactory FACTORY =

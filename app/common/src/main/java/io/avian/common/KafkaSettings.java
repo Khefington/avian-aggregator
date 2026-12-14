@@ -16,7 +16,10 @@ public class KafkaSettings {
 
   @NotEmpty private String bootstrapServers = "localhost:9092";
 
-  /** Lanes per raw and aggregate topic. No more aggregator copies than this can share the work. */
+  /**
+   * Partitions per raw and aggregate topic. No more aggregator instances than this can share the
+   * work.
+   */
   @Min(1) private int partitions = 12;
 
   @Min(1) private short replicationFactor = 3;
@@ -29,7 +32,7 @@ public class KafkaSettings {
   /** Extra Kafka client settings, applied last, so they can be tuned without rebuilding. */
   private Map<String, String> clientOverrides = new HashMap<>();
 
-  /** How long (hours) Kafka keeps the raw reports: sightings, effort, GPS fixes. */
+  /** How long (hours) Kafka keeps the raw records: sightings, effort, GPS fixes. */
   @Min(1) private long rawRetentionHours = 168;
 
   /**
@@ -41,7 +44,7 @@ public class KafkaSettings {
   @Min(0) private long quotaConsumerBytesPerSec;
 
   /**
-   * Address of the Schema Registry, which stores each topic's message format. Empty means don't
+   * Address of the Schema Registry, which stores each topic's record format. Empty means don't
    * register.
    */
   private String schemaRegistryUrl = "";

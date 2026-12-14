@@ -12,8 +12,8 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
- * The test "answer key" (oracle): what the map must show, worked out directly from the simulated
- * reports, without Kafka. Positions are read from the same 5-decimal text the ingest service reads,
+ * The test oracle (an answer key): what the map must show, worked out directly from the simulated
+ * records, without Kafka. Positions are read from the same 5-decimal text the ingest service reads,
  * so both land in the same hexagons.
  */
 public final class ExpectedCounts {
@@ -51,8 +51,8 @@ public final class ExpectedCounts {
   }
 
   /**
-   * Adds another answer key's sightings, for the listed species only (no effort): what a Clear that
-   * kept those species carries over.
+   * Adds another oracle's sightings, for the listed species only (no effort): what a Clear that
+   * retained those species carries over.
    */
   public void addSightingsOf(ExpectedCounts other, Set<String> species) {
     Map<String, long[]> copy;
@@ -74,11 +74,11 @@ public final class ExpectedCounts {
           totalBirds += v[1];
         }
       });
-      tracks.addKept(otherTracks, species); // zones are never kept by a Clear
+      tracks.addKept(otherTracks, species); // zones are never retained by a Clear
     }
   }
 
-  /** A combined copy of several answer keys. */
+  /** A combined copy of several oracles. */
   public static ExpectedCounts sum(H3Cells cells, ExpectedCounts... parts) {
     ExpectedCounts out = new ExpectedCounts(cells);
     for (ExpectedCounts p : parts) {
@@ -137,8 +137,8 @@ public final class ExpectedCounts {
   }
 
   /**
-   * The answer key as JSON: totals, sightings per hexagon and species, effort per hexagon, tagged
-   * birds and zones.
+   * The oracle as JSON: totals, sightings per hexagon and species, effort per hexagon, tagged birds
+   * and zones.
    */
   public synchronized Map<String, Object> toDocument() {
     Map<String, Object> cellsJson = new LinkedHashMap<>();

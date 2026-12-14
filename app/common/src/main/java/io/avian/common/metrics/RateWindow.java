@@ -7,8 +7,8 @@ import java.util.function.LongSupplier;
 /**
  * Measures "events per second" averaged over the last few seconds.
  *
- * Kafka hands over committed reports in bursts (one per commit), so a rate measured between two
- * single reports jumps between 0 and several times the real value. Averaging over a window smooths
+ * Kafka hands over committed records in bursts (one per commit), so a rate measured between two
+ * single records jumps between 0 and several times the real value. Averaging over a window smooths
  * that out. Until a full window has passed, the average is taken since the start, so the rate is
  * right from the first second. When events stop, the rate falls to 0.
  */

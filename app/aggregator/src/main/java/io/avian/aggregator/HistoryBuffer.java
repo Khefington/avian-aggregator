@@ -12,9 +12,9 @@ import org.apache.kafka.streams.state.KeyValueIterator;
 import org.apache.kafka.streams.state.KeyValueStore;
 
 /**
- * Holds a counter's history until it is sent. Each counted report adds to a running tally for its
- * 10-second time slot (by arrival time); once a second the tallies are sent to avian.history and
- * removed from here. The tallies are saved with the counts, so a crash never loses or doubles one.
+ * Holds a counter's history until it is sent. Each counted record adds to its 10-second history
+ * bucket (by arrival time); once a second the buckets are sent to avian.history and removed from
+ * here. The buckets are saved with the counts, so a crash never loses or doubles one.
  */
 final class HistoryBuffer {
   private final ProcessorContext<String, Object> ctx;
@@ -22,7 +22,8 @@ final class HistoryBuffer {
   private final KeyValueStore<String, HistoryEvent> pending;
 
   /**
-   * With no storage name, the counter keeps no history (tracks) and every method here does nothing.
+   * With no state store name, the counter keeps no history (tracks) and every method here does
+   * nothing.
    */
   HistoryBuffer(ProcessorContext<String, Object> ctx, String pendingStore, String historyChild) {
     this.ctx = ctx;
@@ -35,14 +36,14 @@ final class HistoryBuffer {
     }
   }
 
-  /** Adds a change to the running tally for its 10-second slot. */
+  /** Adds a change to its 10-second history bucket. */
   void add(HistoryEvent delta) {
     String key = delta.key();
     HistoryEvent existing = pending.get(key);
     pending.put(key, existing == null ? delta : merge(existing, delta));
   }
 
-  /** Sends one record (a Clear or carry-over marker) to the history output right away. */
+  /** Sends one record (a Clear or carry-over marker) to the history sink right away. */
   void forward(HistoryEvent e, long timestamp) {
     if (historyChild == null) {
       return;
@@ -50,7 +51,7 @@ final class HistoryBuffer {
     ctx.forward(new Record<>(e.key(), e, timestamp), historyChild);
   }
 
-  /** Sends every waiting tally to the history output and removes it. */
+  /** Sends every waiting bucket to the history sink and removes it. */
   void flush() {
     if (pending == null) {
       return;

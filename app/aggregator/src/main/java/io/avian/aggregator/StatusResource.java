@@ -8,8 +8,8 @@ import java.net.InetAddress;
 import java.util.Map;
 
 /**
- * The aggregator's status page (GET /status): which lanes it is counting and how many reports it
- * has counted, dropped or kept across a Clear.
+ * The aggregator's status page (GET /status): which partitions it is counting and how many records
+ * it has counted, dropped or retained across a Clear.
  */
 @Path("/status")
 @Produces(MediaType.APPLICATION_JSON)

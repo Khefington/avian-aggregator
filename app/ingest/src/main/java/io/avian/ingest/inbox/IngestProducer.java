@@ -18,8 +18,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Sends this service's reports to Kafka in transactions. Its transaction name is fixed per copy, so
- * a restarted copy shuts out its previous run and cancels whatever that left half done.
+ * Sends this service's records to Kafka in transactions. Its transaction name is fixed per
+ * instance, so a restarted instance fences (shuts out) its previous run and cancels whatever that
+ * left half done.
  */
 final class IngestProducer {
   private static final Logger LOG = LoggerFactory.getLogger(FileIngester.class);
@@ -29,8 +30,8 @@ final class IngestProducer {
 
   IngestProducer(IngestConfiguration cfg) {
     producer = new KafkaProducer<>(props(cfg));
-    // Cancel anything a previous run with the same transaction name left half done, and shut that
-    // run out.
+    // Cancel anything a previous run with the same transaction name left half done, and fence that
+    // run.
     producer.initTransactions();
   }
 
@@ -42,7 +43,7 @@ final class IngestProducer {
     producer.send(record);
   }
 
-  /** Adds the ledger note to the open transaction, so it is saved together with the reports. */
+  /** Adds the ledger note to the open transaction, so it is saved together with the records. */
   void sendLedger(LedgerEntry entry) {
     producer.send(new ProducerRecord<>(Topics.INGEST_LEDGER, entry.claimId(),
         ledgerSer.serialize(Topics.INGEST_LEDGER, entry)));

@@ -10,9 +10,9 @@ import org.apache.kafka.streams.processor.api.Record;
 
 /**
  * Builds each tagged bird's track from its planned route and its GPS fixes. All of one bird's
- * records go down the same lane, in order, so a route always arrives before the fixes along it.
- * Same exactly-once and Clear rules as the counters: a Clear removes every track except those of
- * kept species.
+ * records go down the same partition, in order, so a route always arrives before the fixes along
+ * it. Same exactly-once and Clear rules as the counters: a Clear removes every track except those
+ * of retained species.
  */
 final class TrackProcessor extends AbstractGenerationalCounter<Track> {
   static final String TRACKS_STORE = "tracks";
@@ -40,7 +40,7 @@ final class TrackProcessor extends AbstractGenerationalCounter<Track> {
 
   @Override
   protected Track carry(String key, Track value, long newGen, long timestamp) {
-    // unchanged, and the screens already have it: nothing to send
+    // unchanged, and the views already have it: nothing to send
     return value; 
   }
 

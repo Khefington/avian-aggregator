@@ -27,12 +27,13 @@ import org.slf4j.LoggerFactory;
  * Works out two numbers for "are we keeping up?", on a fixed schedule:
  *
  * - Processed per second: how fast the counted sightings grow on this view, checked every second
- *   and averaged over 5 seconds. Kafka hands over finished work in bursts (one per aggregator
- *   commit), so a rate measured in the browser between single updates jumped between 0 and 3 times
- *   the real value; this one is steady when the input is.
- * - Backlog: sightings in Kafka the aggregator hasn't counted yet (the same "lag" figure Kafka's
- *   own tools report). While transactions are open it also counts their bookkeeping markers (at
- *   most one per lane per transaction), so it reads exactly 0 when nothing is happening.
+ *   and averaged over 5 seconds. Kafka hands over committed work in bursts (one per aggregator
+ *   commit), so a rate measured in the browser between single updates would jump between 0 and 3
+ *   times the real value; this one is steady when the input is.
+ * - Backlog: the aggregator's consumer lag, meaning sightings in Kafka it hasn't counted yet
+ *   (Kafka's own tools report the same figure). While transactions are open it also counts their
+ *   bookkeeping markers (at most one per partition per transaction), so it reads exactly 0 when
+ *   nothing is happening.
  */
 public final class PipelineMeter implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(PipelineMeter.class);
@@ -65,7 +66,7 @@ public final class PipelineMeter implements Managed {
     p.put(AdminClientConfig.DEFAULT_API_TIMEOUT_MS_CONFIG, "8000");
     admin = Admin.create(p);
     // Two threads: a slow question to Kafka about the backlog must never delay the 1-second rate
-    // check, or the rate swings (by up to 86%, when they shared a thread).
+    // check, or the rate would swing (by up to 86%).
     exec = Executors.newScheduledThreadPool(2, r -> new Thread(r, "pipeline-meter"));
     exec.scheduleAtFixedRate(this::sampleSafely, 1, 1, TimeUnit.SECONDS);
     exec.scheduleWithFixedDelay(() -> backlog = lag(), 0, 2, TimeUnit.SECONDS);

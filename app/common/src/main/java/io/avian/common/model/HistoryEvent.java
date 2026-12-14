@@ -3,17 +3,17 @@ package io.avian.common.model;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
- * One message on avian.history. There are four kinds:
+ * One record on avian.history. There are four kinds:
  *
- * - SIGHTINGS: the totals for one hexagon and species in one 10-second slot of one round. These are
- *   full totals, not additions, so receiving one twice does no harm.
+ * - SIGHTINGS: the totals for one hexagon and species in one 10-second bucket of one generation.
+ *   These are full totals, not additions, so receiving one twice does no harm.
  * - EFFORT: the same, for effort in one hexagon.
- * - RESET: a new round started at this moment (when the Clear marker arrived).
- * - CARRY: totals that a Clear kept and carried into the new round. Replaying history starts from
- *   these.
+ * - RESET: a new generation started at this moment (when the Clear marker arrived).
+ * - CARRY: totals that a Clear retained and carried into the new generation. Replaying history
+ *   starts from these.
  *
- * History goes by arrival time: a report's slot is the moment it was read in, so going back to 9:15
- * pm shows the map as it looked on screen at 9:15 pm.
+ * History goes by arrival time: a record's bucket is the moment it was read in, so going back to
+ * 9:15 pm shows the map as it looked on screen at 9:15 pm.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record HistoryEvent(HistoryEventType type, long gen, Long bucketMs, String cell, String species,

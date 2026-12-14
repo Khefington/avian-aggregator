@@ -35,7 +35,7 @@ public final class ResourceReporter implements AutoCloseable {
   private KafkaProducer<String, byte[]> producer;
 
   /**
-   * @param instance which copy of the service this is; null means use the machine name (the
+   * @param instance which instance of the service this is; null means use the machine name (the
    *   container id under Swarm) plus the process id, so two copies on one development machine stay
    *   apart
    */

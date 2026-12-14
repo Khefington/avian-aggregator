@@ -41,7 +41,8 @@ final class InboxOutcomes {
   }
 
   /**
-   * Moves a file to discarded/ with a reason. Returns 0 if another copy took it first, otherwise 1.
+   * Moves a file to discarded/ with a reason. Returns 0 if another instance took it first,
+   * otherwise 1.
    */
   int discard(InboxSource s, Path file, String original, String reason) throws IOException {
     try {
@@ -50,7 +51,7 @@ final class InboxOutcomes {
       LOG.info("Discarded {}/{}: {}", s.name(), original, reason);
       return 1;
     } catch (NoSuchFileException e) {
-      return 0; // another copy took it in the meantime
+      return 0; // another instance took it in the meantime
     }
   }
 

@@ -15,7 +15,7 @@ import io.dropwizard.core.setup.Environment;
 import io.dropwizard.lifecycle.Managed;
 
 /**
- * The ingest service: reads the files dropped into the inbox folder and sends their reports to
+ * The ingest service: reads the files dropped into the inbox folder and sends their records to
  * Kafka, and runs the scenario player.
  */
 public class IngestApplication extends Application<IngestConfiguration> {

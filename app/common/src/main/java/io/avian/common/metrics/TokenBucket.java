@@ -3,7 +3,7 @@ package io.avian.common.metrics;
 import java.util.function.LongSupplier;
 
 /**
- * Paces the scenario player: tells it how many messages it may send right now to keep to its target
+ * Paces the scenario player: tells it how many records it may send right now to keep to its target
  * rate.
  */
 public final class TokenBucket {
@@ -14,7 +14,7 @@ public final class TokenBucket {
   private long last;
 
   /**
-   * @param ratePerSecond messages allowed per second
+   * @param ratePerSecond records allowed per second
    * @param burst the most that can build up while waiting, so a pause can't release a flood all at
    *   once
    */
@@ -32,7 +32,7 @@ public final class TokenBucket {
     this(ratePerSecond, burst, System::nanoTime);
   }
 
-  /** How many whole messages may be sent now; those are used up. Never negative. */
+  /** How many whole records may be sent now; those are used up. Never negative. */
   public int take() {
     long now = nanos.getAsLong();
     long elapsed = now - last;

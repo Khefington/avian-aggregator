@@ -6,7 +6,8 @@ export interface CellCount {
   birds: number;
   lastObservedAtMs: number;
   /**
-   * Only set for a species a Clear kept: counted since that Clear (effort starts again at a Clear).
+   * Only set for a species a Clear retained: counted since that Clear (effort starts again at a
+   * Clear).
    */
   sightingsSinceClear?: number;
   birdsSinceClear?: number;
@@ -31,13 +32,13 @@ export interface Totals {
   minutes: number;
 }
 
-/** How far the latest Clear has got: how many lanes have applied it. */
+/** How far the latest Clear has got: how many partitions have applied it. */
 export interface ResetStatus {
   resetId: number;
   partitionsReset: number;
   partitionCount: number;
   complete: boolean;
-  /** The species the current Clear kept; empty when it cleared everything. */
+  /** The species the current Clear retained; empty when it cleared everything. */
   retainSpecies?: string[];
 }
 

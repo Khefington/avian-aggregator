@@ -6,14 +6,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The name a file is given when a copy of the service takes it: "{claimId}__g{round}__{original
- * name}". The claim id is how the ledger tracks the file's progress; the round is the one it was
- * taken in.
+ * The name a file is given when an instance of the service takes it:
+ * "{claimId}__g{generation}__{original name}". The claim id is how the ledger tracks the file's
+ * progress; the generation is the one it was taken in.
  */
 record ClaimName(String claimId, long gen, String original) {
   private static final Pattern CLAIMED = Pattern.compile("^([0-9a-f-]{36})__g(\\d+)__(.+)$");
 
-  /** A new, unique name for taking this file in this round. */
+  /** A new, unique name for taking this file in this generation. */
   static String create(long gen, Path file) {
     return UUID.randomUUID() + "__g" + gen + "__" + file.getFileName();
   }

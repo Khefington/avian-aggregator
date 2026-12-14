@@ -31,7 +31,8 @@ import java.util.Map;
  *
  * - GET /api/snapshot: the whole current map (the tests use it too)
  * - GET /api/stream: a live stream: the whole map, then the changes as they happen
- * - GET /api/stats: totals, how far the latest Clear has got, and which copy of the view answered
+ * - GET /api/stats: totals, how far the latest Clear has got, and which instance of the view
+ *   answered
  * - POST /api/reset: Clear the map (anyone may)
  */
 @Path("/")
@@ -84,9 +85,9 @@ public class ApiResource {
   }
 
   /**
-   * Clears the map for everyone. An optional body {"retainSpecies": ["American Robin"]} keeps those
-   * species as they are (totals, history, tracks, and their reports still on the way); no body or
-   * an empty list clears everything. Effort is always cleared.
+   * Clears the map for everyone. An optional body {"retainSpecies": ["American Robin"]} retains
+   * those species as they are (totals, history, tracks, and their records still on the way); no
+   * body or an empty list clears everything. Effort is always cleared.
    */
   @POST
   @Path("reset")

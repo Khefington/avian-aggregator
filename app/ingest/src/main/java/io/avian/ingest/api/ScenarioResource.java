@@ -44,14 +44,14 @@ public class ScenarioResource {
     }
   }
 
-  /** The answer key: what the map must show once this run's reports are all counted. */
+  /** The oracle: what the map must show once this run's records are all counted. */
   @GET
   @Path("expected")
   public java.util.Map<String, Object> expected() {
     return runner.expected();
   }
 
-  /** The species the simulation can produce, for choosing what an automatic Clear keeps. */
+  /** The species the simulation can produce, for choosing what an automatic Clear retains. */
   @GET
   @Path("species")
   public java.util.List<String> species() {

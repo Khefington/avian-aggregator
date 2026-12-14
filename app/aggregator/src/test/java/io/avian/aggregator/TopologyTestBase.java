@@ -29,8 +29,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
 /**
- * Runs the aggregator's counting in Kafka's test driver, without a real Kafka: reports go into the
- * raw topics, and totals and history come out. Helpers send reports and Clears the same way the
+ * Runs the aggregator's counting in Kafka's test driver, without a real Kafka: records go into the
+ * raw topics, and totals and history come out. Helpers send records and Clears the same way the
  * ingest service does.
  */
 abstract class TopologyTestBase {
@@ -54,7 +54,7 @@ abstract class TopologyTestBase {
     p.put(StreamsConfig.APPLICATION_ID_CONFIG, "test");
     p.put(StreamsConfig.BOOTSTRAP_SERVERS_CONFIG, "dummy:9092");
     p.put(StreamsConfig.STATE_DIR_CONFIG, Files.createTempDirectory("streams").toString());
-    // Same storage memory settings as in production, so a broken setting fails here first.
+    // Same RocksDB memory settings as in production, so a broken setting fails here first.
     p.put(StreamsConfig.ROCKSDB_CONFIG_SETTER_CLASS_CONFIG, BoundedRocksDb.class.getName());
     driver = new TopologyTestDriver(AggregatorTopology.build(), p, T0);
     var rawSer = JsonSerde.of(RawEvent.class).serializer();
@@ -106,7 +106,7 @@ abstract class TopologyTestBase {
   }
 
   /**
-   * Reads an output the way a screen does: the latest value per key wins, and an empty value
+   * Reads an output topic the way a view does: the latest value per key wins, and an empty value
    * removes the key.
    */
   protected static Map<String, AggEvent> materialize(TestOutputTopic<String, AggEvent> topic) {

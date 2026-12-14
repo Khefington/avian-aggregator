@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Pipeline } from "./types";
 
 /**
- * True when the backlog is clearly bigger than it was about 10 seconds ago, meaning reports arrive
+ * True when the backlog is clearly bigger than it was about 10 seconds ago, meaning records arrive
  * faster than they are counted. One backlog number can't tell you that; whether it is growing can.
  */
 export function useFallingBehind(pipeline: Pipeline | null): boolean {

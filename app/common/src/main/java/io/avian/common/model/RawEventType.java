@@ -1,7 +1,7 @@
 package io.avian.common.model;
 
 /**
- * What a raw message holds: a sighting, a checklist, a Clear marker (RESET), a GPS fix, a planned
+ * What a raw record holds: a sighting, a checklist, a Clear marker (RESET), a GPS fix, a planned
  * route, or a zone.
  */
 public enum RawEventType {

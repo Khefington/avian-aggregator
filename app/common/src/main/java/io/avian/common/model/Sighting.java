@@ -22,7 +22,9 @@ public record Sighting(
     String observerId,
     String cell) {
 
-  /** The key that picks the lane: everything with the same key goes down the same lane. */
+  /**
+   * The key that picks the partition: everything with the same key goes down the same partition.
+   */
   public String key() {
     return AggKey.of(cell, species);
   }

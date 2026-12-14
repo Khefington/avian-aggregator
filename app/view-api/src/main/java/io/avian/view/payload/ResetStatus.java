@@ -4,9 +4,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
 /**
- * How far the latest Clear has got: its id, and how many lanes have applied it out of how many.
+ * How far the latest Clear has got: its id, and how many partitions have applied it out of how
+ * many.
  *
- * @param retainSpecies the species the current Clear kept (empty if it cleared everything)
+ * @param retainSpecies the species the current Clear retained (empty if it cleared everything)
  */
 public record ResetStatus(long resetId, int partitionsReset, int partitionCount,
     java.util.List<String> retainSpecies) {

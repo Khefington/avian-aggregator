@@ -13,10 +13,10 @@ import org.slf4j.LoggerFactory;
 /**
  * Counts bird sightings per hexagon and species.
  *
- * Each lane has its own copy of this counter. All reports for the same hexagon go down the same
- * lane, so only one counter ever touches a given total and no locking is needed. With exactly-once,
- * saving the new total, sending it on, and marking the report as read happen together in one
- * transaction.
+ * Each partition has its own instance of this processor. All records for the same hexagon go down
+ * the same partition, so only one counter ever touches a given total and no locking is needed. With
+ * exactly-once, saving the new total, sending it on, and marking the record as read happen together
+ * in one transaction.
  */
 final class SightingCountProcessor extends AbstractGenerationalCounter<CellCount> {
   private static final Logger LOG = LoggerFactory.getLogger(SightingCountProcessor.class);

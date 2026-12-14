@@ -5,8 +5,9 @@ import java.util.List;
 
 /**
  * A zone on the map, published by the scenario player: a flyway, a nesting sanctuary, or an avian-
- * flu control zone. Zones are data like sightings: stamped with a round, counted exactly once and
- * removed by every Clear. They have no species, so even a Clear that keeps species removes them.
+ * flu control zone. Zones are data like sightings: stamped with a generation, counted exactly once
+ * and removed by every Clear. They have no species, so even a Clear that retains species removes
+ * them.
  *
  * @param kind FLYWAY, SANCTUARY or HPAI (avian-flu control zone)
  * @param ring the outline of a flyway or sanctuary as [longitude, latitude] points; null for a

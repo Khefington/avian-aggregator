@@ -8,11 +8,9 @@ public final class Topics {
   public static final String RAW = "avian.sightings.raw";
   /** The current sighting totals per hexagon and species (only the latest is kept). */
   public static final String AGG = "avian.sightings.agg";
-  /**
-   * Which inbox files the ingest service has already read (see Ledger in the README's Glossary).
-   */
+  /** Which inbox files the ingest service has already read (see Ledger in docs/glossary.md). */
   public static final String INGEST_LEDGER = "avian.ingest.ledger";
-  /** The list of Clears, read by every service to know the current round. */
+  /** The list of Clears, read by every service to know the current generation. */
   public static final String CONTROL = "avian.control";
   public static final String CONTROL_RESET_KEY = "reset";
 
@@ -21,7 +19,10 @@ public final class Topics {
     return CONTROL_RESET_KEY + "|" + resetId;
   }
 
-  /** True if a record on avian.control announces a Clear (older versions used a single key). */
+  /**
+   * True if a record on avian.control announces a Clear (either the plain key or the key followed
+   * by "|id").
+   */
   public static boolean isControlReset(String key) {
     return key != null && (key.equals(CONTROL_RESET_KEY) || key.startsWith(CONTROL_RESET_KEY + "|"));
   }
@@ -32,7 +33,7 @@ public final class Topics {
   public static final String EFFORT_RAW = "avian.effort.raw";
   /** The current effort totals per hexagon (only the latest value per hexagon is kept). */
   public static final String EFFORT_AGG = "avian.effort.agg";
-  /** 10-second history tallies and Clear markers, kept for 25 hours (one day plus a margin). */
+  /** 10-second history buckets and Clear markers, kept for 25 hours (one day plus a margin). */
   public static final String HISTORY = "avian.history";
 
   /** GPS fixes and planned routes of the tagged birds, keyed by tag id. */

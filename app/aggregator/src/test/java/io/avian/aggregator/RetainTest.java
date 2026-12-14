@@ -8,8 +8,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests a Clear that keeps some species: what survives, what is thrown away, and the "since Clear"
- * totals.
+ * Tests a Clear that retains some species: what survives, what is thrown away, and the "since
+ * Clear" totals.
  */
 class RetainTest extends TopologyTestBase {
 
@@ -62,7 +62,7 @@ class RetainTest extends TopologyTestBase {
   void effortIsAlwaysClearedEvenWhenSpeciesAreRetained() {
     checklist("c1", "84a", 60, 0);
     reset(111, "Robin");
-    // sent before the Clear: thrown away, because effort is never kept
+    // sent before the Clear: thrown away, because effort is never retained
     checklist("c2", "84a", 45, 0);
     checklist("c3", "84b", 20, 111);
 
@@ -74,10 +74,10 @@ class RetainTest extends TopologyTestBase {
   void survivalNeedsEveryResetInBetweenToRetainTheSpecies() {
     send(sighting("84a", "Robin", 1), 0);
     reset(111, "Robin");
-    reset(222); // a Clear that keeps nothing
-    // sent two Clears ago, and a Clear since kept nothing: thrown away
+    reset(222); // a Clear that retains nothing
+    // sent two Clears ago, and a Clear since retained nothing: thrown away
     send(sighting("84a", "Robin", 9), 0);
-    send(sighting("84a", "Robin", 9), 111);  // sent one Clear ago, which kept nothing: thrown away
+    send(sighting("84a", "Robin", 9), 111);  // sent one Clear ago, which retained nothing: thrown away
     send(sighting("84d", "Robin", 1), 222);
 
     Map<String, AggEvent> view = materialize(agg);
@@ -91,7 +91,7 @@ class RetainTest extends TopologyTestBase {
     send(sighting("84a", "Robin", 2), 111);
     send(sighting("84a", "Jay", 3), 111);
     reset(222, "Robin");
-    send(sighting("84a", "Robin", 4), 0); // sent two Clears ago, and both kept Robin: counted
+    send(sighting("84a", "Robin", 4), 0); // sent two Clears ago, and both retained Robin: counted
 
     Map<String, AggEvent> view = materialize(agg);
     assertThat(view).containsOnlyKeys(AggKey.of("84a", "Robin"));

@@ -13,10 +13,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The answer key for a run, built as the run sends: reports from before the automatic Clear and
- * reports from after it. The map must end up as "everything after, plus everything of a kept
- * species", with effort only from after. It assumes the run started from an empty map; a Clear by
- * anyone else during the run makes the key invalid.
+ * The oracle for a run, built as the run sends: records from before the automatic Clear and records
+ * from after it. The map must end up as "everything after, plus everything of a retained species",
+ * with effort only from after. It assumes the run started from an empty map; a Clear by anyone else
+ * during the run makes the key invalid.
  */
 final class ScenarioOracle {
   private static final Logger LOG = LoggerFactory.getLogger(ScenarioRunner.class);
@@ -31,7 +31,7 @@ final class ScenarioOracle {
     this.cells = cells;
   }
 
-  /** Starts a new run's answer key. */
+  /** Starts a new run's oracle. */
   void reset() {
     before = new ExpectedCounts(cells);
     after = new ExpectedCounts(cells);

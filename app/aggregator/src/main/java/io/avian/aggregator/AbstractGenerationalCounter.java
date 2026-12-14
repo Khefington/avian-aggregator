@@ -20,23 +20,23 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The shared counting logic behind the aggregator's tallies: bird sightings and birding effort.
- * (Terms like round, lane and tombstone are explained in the README's Glossary.)
+ * The shared counting logic behind the aggregator's counts: bird sightings and birding effort.
+ * (Terms like generation, partition and tombstone are explained in docs/glossary.md.)
  *
- * Each lane keeps its own list of Clears. A report from the current round always counts. A report
- * from an earlier round counts only if every Clear since then kept its species; anything else is
- * late mail from before the wipe and is thrown away.
+ * Each partition keeps its own list of Clears. A record from the current generation always counts.
+ * A record from an earlier generation counts only if every Clear since then retained its species;
+ * anything else is late mail from before the wipe and is thrown away.
  *
  * When the Clear marker itself arrives, this class erases every total that wasn't kept (sending a
- * tombstone so the screens drop it too), copies the kept totals into the new round, and from then
- * on expects reports from the new round.
+ * tombstone so the views drop it too), copies the retained totals into the new generation, and from
+ * then on expects records from the new generation.
  *
- * It also feeds the 1-day history: each counted report is added to a running tally for its
- * 10-second time slot, and once a second those tallies are sent to avian.history. So there are two
- * outputs: current totals go to the aggregate output, which the screens read; the 10-second tallies
- * and Clear markers go to the history output.
+ * It also feeds the 1-day history: each counted record is added to its 10-second history bucket,
+ * and once a second those buckets are sent to avian.history. So there are two sinks (output
+ * topics): current totals go to the aggregate sink, which the views read; the 10-second buckets and
+ * Clear markers go to the history sink.
  *
- * @param <V> what is stored for each key, for example a sighting count or an effort tally
+ * @param <V> what is stored for each key, for example a sighting count or an effort bucket
  */
 abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEvent, String, Object> {
   private static final Logger LOG = LoggerFactory.getLogger(AbstractGenerationalCounter.class);
@@ -45,11 +45,11 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
   private static final String CHAIN = "chain";
 
   /**
-   * How many reports were thrown away because they came from before a Clear. Shown on the status
+   * How many records were thrown away because they came from before a Clear. Shown on the status
    * page.
    */
   static final AtomicLong DROPPED_PRE_RESET = new AtomicLong();
-  /** How many reports from before a Clear were still counted because their species was kept. */
+  /** How many records from before a Clear were still counted because their species was retained. */
   static final AtomicLong RETAINED_IN_FLIGHT = new AtomicLong();
 
   private final String countsStore;
@@ -61,7 +61,7 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
   protected ProcessorContext<String, Object> ctx;
   protected KeyValueStore<String, V> counts;
   private KeyValueStore<String, ResetChain> generation;
-  // The lane's list of Clears, kept in memory so it isn't read from disk for every report.
+  // The partition's list of Clears, kept in memory so it isn't read from disk for every record.
   private ResetChain chain;
   private int unknownGenWarnings;
   private HistoryBuffer history;
@@ -75,7 +75,7 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
     this.historyChild = historyChild;
   }
 
-  /** Sends the new total for one key to the aggregate output, where the screens pick it up. */
+  /** Sends the new total for one key to the aggregate sink, where the views pick it up. */
   protected void forwardTotal(String key, Object value, long timestamp) {
     ctx.forward(new Record<>(key, value, timestamp), aggChild);
   }
@@ -117,28 +117,25 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
   }
 
   /**
-   * Which species a report is about, so a Clear can decide whether to keep it. Effort reports have
-   * no species, so they return null and are never kept.
+   * Which species a record is about, so a Clear can decide whether to retain it. Effort records
+   * have no species, so they return null and are never retained.
    */
   protected abstract String speciesOf(RawEvent event);
 
-  /** Which species a stored total belongs to. Null means the total is never kept by a Clear. */
+  /** Which species a stored total belongs to. Null means the total is never retained by a Clear. */
   protected abstract String speciesOf(String key, V value);
 
   /**
-   * Called during a Clear for each total whose species is kept. Returns the total as it should
-   * start the new round, after sending whatever history or aggregate records that requires.
+   * Called during a Clear for each total whose species is retained. Returns the total as it should
+   * start the new generation, after sending whatever history or aggregate records that requires.
    */
   protected abstract V carry(String key, V value, long newGen, long timestamp);
 
-  /** Adds one report to the totals, then records it in the history with addHistory. */
+  /** Adds one record to the totals, then records it in the history with addHistory. */
   protected abstract void count(Record<String, RawEvent> msg, RawEvent event, long gen,
       long bucketMs);
 
-  /**
-   * Adds a change to the running tally for its 10-second history slot. The tallies are sent once a
-   * second.
-   */
+  /** Adds a change to its 10-second history bucket. The buckets are sent once a second. */
   protected void addHistory(HistoryEvent delta) {
     history.add(delta);
   }
@@ -148,8 +145,8 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
   }
 
   /**
-   * Lets a subclass send its own record to the history output, used when carrying totals into a new
-   * round.
+   * Lets a subclass send its own record to the history sink, used when carrying totals into a new
+   * generation.
    */
   protected void forwardHistory(HistoryEvent e, long timestamp) {
     history.forward(e, timestamp);
@@ -160,15 +157,15 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
     if (resetId == chain.current()) {
       return;
     }
-    // Tallies from the old round belong to the old round's history, so send them before anything
-    // else.
+    // Buckets from the old generation belong to the old generation's history, so send them before
+    // anything else.
     history.flush();
     List<KeyValue<String, V>> all = new ArrayList<>();
     try (KeyValueIterator<String, V> it = counts.all()) {
       it.forEachRemaining(all::add);
     }
-    // Send the new round's start marker first, so the history reader knows a Clear happened before
-    // it sees any totals carried into the new round.
+    // Send the new generation's start marker first, so the history reader knows a Clear happened
+    // before it sees any totals carried into the new generation.
     HistoryEvent start = HistoryEvent.reset(resetId, msg.timestamp());
     forwardHistory(start, msg.timestamp());
     int cleared = 0;
@@ -179,7 +176,7 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
         carried++;
       } else {
         counts.delete(kv.key);
-        // an empty record tells the screens to remove this key
+        // an empty record tells the views to remove this key
         ctx.forward(new Record<>(kv.key, null, msg.timestamp()), aggChild);
         cleared++;
       }

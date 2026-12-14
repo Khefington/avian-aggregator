@@ -5,24 +5,26 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * One read's worth of history messages, added up in memory before they are saved: 10-second tallies
+ * One read's worth of history records, added up in memory before they are saved: 10-second buckets
  * add up per key, carried totals replace each other (the last one wins), and for a Clear the
  * earliest time is kept.
  */
 final class HistoryBatch {
   /**
-   * For each sightings key: [sightings, birds], plus the key's parts [round, slot, hexagon,
+   * For each sightings key: [sightings, birds], plus the key's parts [generation, bucket, hexagon,
    * species].
    */
   final Map<String, long[]> sightings = new HashMap<>();
   final Map<String, String[]> sightingIds = new HashMap<>();
-  /** For each effort key: [checklists, minutes], plus the key's parts [round, slot, hexagon]. */
+  /**
+   * For each effort key: [checklists, minutes], plus the key's parts [generation, bucket, hexagon].
+   */
   final Map<String, long[]> effort = new HashMap<>();
   final Map<String, String[]> effortIds = new HashMap<>();
   final Map<Long, Long> resets = new HashMap<>();
   final Map<String, HistoryEvent> carry = new HashMap<>();
 
-  /** Adds one message; slots older than cutoff are skipped. */
+  /** Adds one record; buckets older than cutoff are skipped. */
   void add(HistoryEvent e, long cutoff) {
     switch (e.type()) {
       case RESET -> resets.merge(e.gen(), e.atMs(), Math::min);

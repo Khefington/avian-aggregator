@@ -99,7 +99,7 @@ final class FileProcessor {
     long committed = before == null ? 0 : before.linesCommitted();
     long accepted = before == null ? 0 : before.accepted();
     long rejected = before == null ? 0 : before.rejected();
-    // null: every row counts. Otherwise only rows of these species count (a Clear kept them).
+    // null: every row counts. Otherwise only rows of these species count (a Clear retained them).
     Set<String> only = gen == control.currentResetId() ? null : resets.surviving(gen);
     if (only != null && (only.isEmpty() || !s.handler().perSpecies())) {
       throw new ResetDuringFile();
@@ -115,7 +115,7 @@ final class FileProcessor {
         n++;
         MappedRow mapped = s.handler().map(row, claimId, gen);
         if (mapped.accepted() && only != null && !only.contains(mapped.species())) {
-          dropped++; // a Clear since this file was taken didn't keep this species
+          dropped++; // a Clear since this file was taken didn't retain this species
         } else if (mapped.accepted()) {
           producer.send(mapped.record());
           accepted++;

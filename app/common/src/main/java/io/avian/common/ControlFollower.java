@@ -22,8 +22,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Keeps track of the latest Clear by reading avian.control. A Clear only shows up here once its
- * markers have been written into every lane of every raw topic, so when this class reports a Clear,
- * it has fully taken effect.
+ * markers have been written into every partition of every raw topic, so when this class reports a
+ * Clear, it has fully taken effect.
  */
 public final class ControlFollower implements AutoCloseable {
   private static final Logger LOG = LoggerFactory.getLogger(ControlFollower.class);
@@ -78,7 +78,7 @@ public final class ControlFollower implements AutoCloseable {
   }
 
   /**
-   * Every Clear seen, oldest first. Used to decide whether a report sent before a Clear still
+   * Every Clear seen, oldest first. Used to decide whether a record sent before a Clear still
    * counts.
    */
   public ResetChain chain() {

@@ -7,9 +7,9 @@ import java.util.TreeSet;
 
 /**
  * A Clear: a request to wipe the map, optionally keeping some species. The marker is written into
- * every lane of every raw topic in one transaction. Each aggregator lane wipes its totals when the
- * marker reaches it, so what counts as "before" and "after" the Clear is decided by where the
- * marker sits in each lane, not by any clock.
+ * every partition of every raw topic in one transaction. Each aggregator partition wipes its totals
+ * when the marker reaches it, so what counts as "before" and "after" the Clear is decided by where
+ * the marker sits in each partition, not by any clock.
  */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 public record ResetMarker(long resetId, String requestedBy, int partitionCount,

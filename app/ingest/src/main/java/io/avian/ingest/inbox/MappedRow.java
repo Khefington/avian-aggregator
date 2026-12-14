@@ -3,9 +3,9 @@ package io.avian.ingest.inbox;
 import org.apache.kafka.clients.producer.ProducerRecord;
 
 /**
- * One row turned into a Kafka message, or the reason it was rejected.
+ * One row turned into a Kafka record, or the reason it was rejected.
  *
- * @param species the row's species, so a Clear can decide whether to keep it; null if rows have
+ * @param species the row's species, so a Clear can decide whether to retain it; null if rows have
  *   none
  */
 record MappedRow(ProducerRecord<String, byte[]> record, String rejectReason, String species) {

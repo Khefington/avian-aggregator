@@ -26,7 +26,7 @@ final class EffortCountProcessor extends AbstractGenerationalCounter<EffortCount
     super(COUNTS_STORE, RESET_STORE, PENDING_STORE, AGG_SINK, HISTORY_SINK);
   }
 
-  /** Effort is per hexagon, not per species, so a Clear never keeps it. */
+  /** Effort is per hexagon, not per species, so a Clear never retains it. */
   @Override
   protected String speciesOf(RawEvent event) {
     return null;

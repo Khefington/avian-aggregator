@@ -18,9 +18,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Carries out a Clear: writes a Clear marker into every lane of every raw topic (sightings, effort,
- * tracks, zones), plus a record on avian.control, all in one transaction. Either every lane gets
- * the marker or none does, so a Clear can never be half done.
+ * Carries out a Clear: writes a Clear marker into every partition of every raw topic (sightings,
+ * effort, tracks, zones), plus a record on avian.control, all in one transaction. Either every
+ * partition gets the marker or none does, so a Clear can never be half done.
  *
  * Used by the view (the Clear button) and the scenario player (automatic Clear). Each user of this
  * class has its own fixed transaction name, so if it restarts, its unfinished transaction from
@@ -36,7 +36,7 @@ public final class ResetPublisher implements AutoCloseable {
   private long lastResetId;
 
   /**
-   * @param name a name unique to each copy of the caller, for example view-1 or scenario-2
+   * @param name a name unique to each instance of the caller, for example view-1 or scenario-2
    */
   public ResetPublisher(KafkaSettings kafka, String name) {
     this.requestedBy = name;

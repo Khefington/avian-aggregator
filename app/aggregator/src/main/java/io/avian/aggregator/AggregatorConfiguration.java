@@ -16,16 +16,16 @@ public class AggregatorConfiguration extends Configuration {
   @Valid @NotNull private KafkaSettings kafka = new KafkaSettings();
 
   /**
-   * The name every aggregator copy shares. Copies with the same name form one team and split the
-   * lanes between them.
+   * The name every aggregator instance shares. Instances with the same application id form one
+   * consumer group (a team) and split the partitions between them.
    */
   @NotEmpty private String applicationId = "avian-aggregator";
 
   @NotEmpty private String stateDir = "/tmp/kafka-streams";
 
   /**
-   * How many spare copies of each lane's totals to keep warm on other aggregators, so if one stops,
-   * another can take over without rebuilding its totals from scratch.
+   * How many standby replicas (warm spare copies of each partition's state store) to keep on other
+   * aggregators, so if one stops, another can take over without rebuilding its totals from scratch.
    */
   @Min(0) private int standbyReplicas = 1;
 
@@ -33,7 +33,7 @@ public class AggregatorConfiguration extends Configuration {
 
   /**
    * How often (ms) the aggregator commits its work. Lower shows changes sooner; higher does fewer
-   * commits and handles more reports per second.
+   * commits and handles more records per second.
    */
   @Min(10) private long commitIntervalMs = 500;
 

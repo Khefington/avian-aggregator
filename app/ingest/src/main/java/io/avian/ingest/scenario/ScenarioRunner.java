@@ -36,7 +36,7 @@ public final class ScenarioRunner implements Managed {
       Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "scenario-runner"));
   private final AtomicLong sentFixes = new AtomicLong();
   /**
-   * Reports sent per second, averaged over 5 seconds, the same way the view measures "processed per
+   * Records sent per second, averaged over 5 seconds, the same way the view measures "processed per
    * second".
    */
   private final RateWindow sentWindow = new RateWindow(5_000);
@@ -78,7 +78,7 @@ public final class ScenarioRunner implements Managed {
     return s.running() ? s.withSentPerSecond(Math.round(sentWindow.perSecond())) : s;
   }
 
-  /** What the map must show once this run's reports are all counted (see ScenarioOracle). */
+  /** What the map must show once this run's records are all counted (see ScenarioOracle). */
   public Map<String, Object> expected() {
     return oracle.expected(autoReset.resetId(), autoReset.retain(), status.running());
   }

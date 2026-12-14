@@ -42,8 +42,8 @@ class TracksTest extends TopologyTestBase {
     fix("T1", "Mallard", 45, 1000, 0);
     fix("T2", "Bald Eagle", 45, 1000, 0);
     reset(111, "Mallard");
-    fix("T1", "Mallard", 44, 2000, 0);    // sent before the Clear, species kept: counted
-    fix("T2", "Bald Eagle", 44, 2000, 0); // sent before the Clear, species not kept: thrown away
+    fix("T1", "Mallard", 44, 2000, 0);    // sent before the Clear, species retained: counted
+    fix("T2", "Bald Eagle", 44, 2000, 0); // sent before the Clear, species not retained: thrown away
     fix("T3", "Bald Eagle", 44, 2000, 111);
 
     Map<String, AggEvent> view = materialize(tracksAgg);

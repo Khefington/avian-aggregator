@@ -7,10 +7,10 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * The answer key's tagged birds: for each tag, the fixes counted, the newest fix and the current
- * route. It follows the aggregator's rules: a new route starts a new line, so a fix from before the
- * route started is counted but not on the line (its lastFixedAtMs is then null). Not safe to use
- * from two threads at once; ExpectedCounts takes care of that.
+ * The oracle's tagged birds: for each tag, the fixes counted, the newest fix and the current route.
+ * It follows the aggregator's rules: a new route starts a new line, so a fix from before the route
+ * started is counted but not on the line (its lastFixedAtMs is then null). Not safe to use from two
+ * threads at once; ExpectedCounts takes care of that.
  */
 final class ExpectedTracks {
   private final Map<String, long[]> tracks = new TreeMap<>(); // tag to {fixes, time of newest fix}
@@ -56,7 +56,10 @@ final class ExpectedTracks {
     totalFixes += other.totalFixes;
   }
 
-  /** Adds the other key's tags of the kept species (a Clear kept them); this key's route wins. */
+  /**
+   * Adds the other key's tags of the retained species (a Clear retained them); this key's route
+   * wins.
+   */
   void addKept(ExpectedTracks other, Set<String> keep) {
     other.tracks.forEach((tag, v) -> {
       String sp = other.species.get(tag);

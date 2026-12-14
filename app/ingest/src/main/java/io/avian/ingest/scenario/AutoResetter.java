@@ -14,11 +14,11 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Clears the map in the middle of a run (optionally keeping some species), and on purpose sends
- * reports that must NOT survive the Clear, to prove they don't:
+ * records that must NOT survive the Clear, to prove they don't:
  *
- * - KAFKA mode: a transaction kept open across the Clear (its reports sit before the Clear marker
- *   but are only committed after it), and a batch from the old round sent after the Clear ("late
- *   stragglers").
+ * - KAFKA mode: a transaction kept open across the Clear (its records sit before the Clear marker
+ *   but are only committed after it), and a batch from the old generation sent after the Clear
+ *   ("late stragglers").
  * - FILES mode: a pair of files written just before the Clear, not yet taken when it arrives. The
  *   run then writes nothing new until the ingest service has handled the Clear.
  *
@@ -73,8 +73,8 @@ final class AutoResetter {
   }
 
   /**
-   * The round to stamp reports with: our own Clear's id as soon as it is sent (this program may
-   * take a moment to notice it), otherwise whatever the ingest service knows.
+   * The generation to stamp records with: our own Clear's id as soon as it is sent (this program
+   * may take a moment to notice it), otherwise whatever the ingest service knows.
    */
   long generation(FileIngester ingester) {
     Long ours = resetId;
@@ -105,14 +105,14 @@ final class AutoResetter {
     ResetMarker marker;
     if (mode == ScenarioMode.KAFKA) {
       int half = stragglers / 2;
-      // 1) Open a transaction and send its reports, but don't commit yet: they sit before the Clear
-      // marker in every lane and only become visible after the Clear is committed.
+      // 1) Open a transaction and send its records, but don't commit yet: they sit before the Clear
+      // marker in every partition and only become visible after the Clear is committed.
       ScenarioBatch open = gen.generate(half, Math.max(1, half / 10), now)
           .withZone(gen.extraZone(now));
       oracle.record(open, false);
       marker = output.kafka().sendAcrossReset(open, oldGen,
           () -> publisher.reset(List.copyOf(retain)));
-      // 2) Late stragglers: stamped with the old round, sent after the Clear was committed.
+      // 2) Late stragglers: stamped with the old generation, sent after the Clear was committed.
       ScenarioBatch late = gen.generate(stragglers - half, Math.max(1, (stragglers - half) / 10),
           now).withZone(gen.extraZone(now));
       oracle.record(late, false);
@@ -131,8 +131,8 @@ final class AutoResetter {
       waitingForIngester = true;
     }
     resetId = marker.resetId();
-    // Every bird's current route and the flyways again, in the new round: the Clear removed them
-    // (for kept species, the same route arrives again and changes nothing).
+    // Every bird's current route and the flyways again, in the new generation: the Clear removed
+    // them (for retained species, the same route arrives again and changes nothing).
     ScenarioBatch again = gen.republish(now);
     oracle.record(again, true);
     output.send(mode, runId, again, marker.resetId());

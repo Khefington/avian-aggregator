@@ -8,8 +8,8 @@ import org.apache.kafka.streams.processor.api.Record;
 
 /**
  * Keeps the zones on the map (flyways, sanctuaries, control zones) as the scenario player publishes
- * them. Zones have no species, so every Clear removes all of them, even a Clear that keeps species.
- * A zone published again with the same id replaces the old one.
+ * them. Zones have no species, so every Clear removes all of them, even a Clear that retains
+ * species. A zone published again with the same id replaces the old one.
  */
 final class ZoneProcessor extends AbstractGenerationalCounter<Zone> {
   static final String ZONES_STORE = "zones";

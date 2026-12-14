@@ -36,11 +36,11 @@ public final class StreamsService implements Managed {
     properties.put(StreamsConfig.NUM_STREAM_THREADS_CONFIG, cfg.getStreamThreads());
     properties.put(StreamsConfig.COMMIT_INTERVAL_MS_CONFIG, cfg.getCommitIntervalMs());
     properties.put(StreamsConfig.STATE_DIR_CONFIG, cfg.getStateDir());
-    // one fixed-size storage cache for the whole aggregator (see BoundedRocksDb)
+    // one fixed-size RocksDB cache for the whole aggregator (see BoundedRocksDb)
     properties.put(StreamsConfig.ROCKSDB_CONFIG_SETTER_CLASS_CONFIG, BoundedRocksDb.class.getName());
     // collect repeated updates to a key between commits and save them once
     properties.put(StreamsConfig.STATESTORE_CACHE_MAX_BYTES_CONFIG, 8L * 1024 * 1024);
-    // skip a report that can't be read instead of stopping all counting
+    // skip a record that can't be read instead of stopping all counting
     properties.put(StreamsConfig.DESERIALIZATION_EXCEPTION_HANDLER_CLASS_CONFIG,
         LogAndContinueExceptionHandler.class.getName());
     properties.put(StreamsConfig.consumerPrefix(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG), "earliest");
@@ -88,8 +88,8 @@ public final class StreamsService implements Managed {
   }
 
   /**
-   * The lanes this aggregator copy is counting right now. Shows how the work is split between
-   * copies.
+   * The partitions this aggregator instance is counting right now. Shows how the work is split
+   * between instances.
    */
   public List<Integer> activePartitions() {
     TreeSet<Integer> parts = new TreeSet<>();

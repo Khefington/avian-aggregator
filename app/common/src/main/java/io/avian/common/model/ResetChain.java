@@ -7,18 +7,21 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The list of Clears a lane has seen, in the order they arrived, and the one rule every service
- * uses to decide whether a report from an earlier round still counts.
+ * A partition's history of Clears, in the order they arrived, plus the rule every service uses to
+ * decide whether a late record from before a Clear should still be counted.
  *
- * The rule: a report from an earlier round counts only if every Clear since then kept its species.
- * One Clear that kept nothing in between means it is thrown away.
+ * The rule: a record from an earlier generation is counted only if every Clear since that
+ * generation retained the record's species. If even one of those Clears didn't retain it, the
+ * record is thrown away. For example, a Robin sighting sent before two Clears counts only if both
+ * Clears retained Robins.
  *
- * The order is the order the Clear markers arrived in, not their ids, because two views can send
- * Clears whose ids are out of order. Only the latest 500 are kept; reports from rounds older than
- * that are thrown away.
+ * The list follows the order the Clears arrived in, not their ids. A Clear's id is the time on the
+ * computer that sent it, and two views with slightly different clocks can produce ids that are out
+ * of order. Only the latest 500 Clears are kept; a record from a generation older than that is
+ * thrown away.
  *
  * @param markers the Clears, oldest first
- * @param truncated true once old Clears have been dropped from the start of the list
+ * @param truncated true once older Clears have been dropped from the start of the list
  */
 public record ResetChain(List<ResetMarker> markers, boolean truncated) {
   public static final int MAX = 500;
@@ -31,7 +34,7 @@ public record ResetChain(List<ResetMarker> markers, boolean truncated) {
     return new ResetChain(List.of(), false);
   }
 
-  /** The current round: the latest Clear's id, or 0 if there has never been a Clear. */
+  /** The current generation: the latest Clear's id, or 0 if there has never been a Clear. */
   @JsonIgnore
   public long current() {
     return markers.isEmpty() ? 0L : markers.get(markers.size() - 1).resetId();
@@ -53,8 +56,8 @@ public record ResetChain(List<ResetMarker> markers, boolean truncated) {
   }
 
   /**
-   * The species every Clear since that round kept. Null if there has been no Clear since then
-   * (everything counts), and an empty set if nothing survives.
+   * The species every Clear since that generation retained. Null if there has been no Clear since
+   * then (everything counts), and an empty set if nothing survives.
    */
   public Set<String> survivingSince(long gen) {
     int start;
@@ -75,7 +78,7 @@ public record ResetChain(List<ResetMarker> markers, boolean truncated) {
         }
       }
       if (start < 0) {
-        // a round this list doesn't know (or a newer one): never count it
+        // a generation this list doesn't know (or a newer one): never count it
         return Set.of();
       }
     }
@@ -94,7 +97,7 @@ public record ResetChain(List<ResetMarker> markers, boolean truncated) {
     return keep == null ? null : Set.copyOf(keep);
   }
 
-  /** True if a report from this round and of this species may be counted now. */
+  /** True if a record from this generation and of this species may be counted now. */
   public boolean accepts(long gen, String species) {
     Set<String> s = survivingSince(gen);
     return s == null || (species != null && s.contains(species));

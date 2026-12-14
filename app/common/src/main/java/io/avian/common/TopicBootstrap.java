@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Waits for Kafka to be reachable and creates any missing topics. Every service does this at
  * startup, so they can start in any order. Creating a topic that already exists does nothing, so
- * several copies can safely do it at once.
+ * several instances can safely do it at once.
  */
 public final class TopicBootstrap {
   private static final Logger LOG = LoggerFactory.getLogger(TopicBootstrap.class);
@@ -82,8 +82,8 @@ public final class TopicBootstrap {
     for (Map.Entry<String, TopicDescription> e : described.entrySet()) {
       int actual = e.getValue().partitions().size();
       if (actual != settings.getPartitions()) {
-        // Never change the lane count automatically: each key's lane depends on the count, so
-        // changing it would split totals for the same key across two lanes.
+        // Never change the partition count automatically: each key's partition depends on the
+        // count, so changing it would split totals for the same key across two partitions.
         throw new PartitionMismatch("Topic " + e.getKey() + " has " + actual + " partitions but "
             + "the configuration says " + settings.getPartitions());
       }

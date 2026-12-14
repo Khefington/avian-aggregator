@@ -10,12 +10,12 @@ import org.apache.kafka.common.utils.Utils;
 import org.apache.kafka.streams.processor.StreamPartitioner;
 
 /**
- * Decides which lane of avian.history a history record goes to: the same lane number its report
- * came from.
+ * Decides which partition of avian.history a history record goes to: the same partition number its
+ * record came from.
  *
- * Why: with exactly-once, every commit writes a bookkeeping marker into each lane it wrote to.
- * Spreading one worker's history over all 12 lanes would multiply those markers; keeping it in one
- * lane keeps commits cheap.
+ * Why: with exactly-once, every commit writes a bookkeeping marker into each partition it wrote to.
+ * Spreading one worker's history over all 12 partitions would multiply those markers; keeping it in
+ * one partition keeps commits cheap.
  */
 final class SamePartitionAsInput implements StreamPartitioner<String, Object> {
 

@@ -23,14 +23,14 @@ import java.util.Map;
 
 /**
  * A command-line tool that writes simulated checklist and sighting CSV files into the inbox, plus
- * the exact totals the app must end up with (the answer key). The same seed always gives the same
+ * the exact totals the app must end up with (the oracle). The same seed always gives the same
  * files. For example:
  *
  *     java -jar avian-loadgen.jar --count 30000 --seed 42 --inbox /data/inbox \
  *         --expected /data/inbox/_expected/seed42.json
  *
- * It writes checklists/NAME.csv (effort) and sightings/NAME.csv (exactly --count valid
- * sightings, plus --invalid deliberately broken rows that must be rejected).
+ * It writes checklists/NAME.csv (effort) and sightings/NAME.csv (exactly --count valid sightings,
+ * plus --invalid deliberately broken rows that must be rejected).
  */
 public final class GenerateSightings {
 

@@ -18,11 +18,11 @@ import org.apache.kafka.streams.state.Stores;
 
 /**
  * Wires up the counting: which topics are read, which counter handles each, and where results go.
- * Sightings and effort each feed two outputs (current totals and history); tracks and zones only
- * have current totals.
+ * Sightings and effort each feed two sinks (output topics) (current totals and history); tracks and
+ * zones only have current totals.
  *
- * The busiest storage is cached: several updates to the same key between two commits are saved to
- * disk once, not once per report.
+ * The busiest state stores are cached: several updates to the same key between two commits are
+ * saved to disk once, not once per record.
  */
 public final class AggregatorTopology {
   private AggregatorTopology() {}

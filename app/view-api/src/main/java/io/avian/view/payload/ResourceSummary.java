@@ -10,7 +10,7 @@ import java.util.List;
  *
  * @param appCpuLimitCores the services' CPU limits added up, or null if none has one
  * @param appMemoryLimitBytes the services' memory limits added up, or null if none has one
- * @param services the latest sample from each copy of each service
+ * @param services the latest sample from each instance of each service
  */
 public record ResourceSummary(long atMs, double appCpuCores, Double appCpuLimitCores,
     long appMemoryBytes, Long appMemoryLimitBytes, int nodes, double nodeCpuBusyCores,

@@ -23,9 +23,9 @@ public class IngestConfiguration extends Configuration {
   @Valid @NotEmpty private List<SourceConfig> sources = List.of(new SourceConfig());
 
   /**
-   * A fixed id for each copy of the service. It becomes part of the copy's Kafka transaction name,
-   * which lets Kafka shut out an old, stuck copy that comes back to life. Under Swarm, set it from
-   * {{.Task.Slot}}.
+   * A fixed id for each instance of the service. It becomes part of the instance's Kafka
+   * transaction name, which lets Kafka shut out an old, stuck copy that comes back to life. Under
+   * Swarm, set it from {{.Task.Slot}}.
    */
   @NotEmpty private String instanceId = "1";
 

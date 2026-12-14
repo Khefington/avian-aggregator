@@ -20,7 +20,7 @@ final class HistoryWriter {
   }
 
   /**
-   * Tallies are added to what is stored; carried totals replace it; for a Clear the earliest time
+   * Buckets are added to what is stored; carried totals replace it; for a Clear the earliest time
    * is kept.
    */
   void write(HistoryBatch b) throws SQLException {
@@ -101,7 +101,7 @@ final class HistoryWriter {
   }
 
   /**
-   * Deletes slots older than the cutoff, but keeps the latest Clear before it so older lookups
+   * Deletes buckets older than the cutoff, but keeps the latest Clear before it so older lookups
    * still work.
    */
   void prune(long cutoff) throws SQLException {

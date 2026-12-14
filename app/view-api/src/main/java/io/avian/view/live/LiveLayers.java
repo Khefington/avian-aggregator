@@ -21,7 +21,7 @@ public final class LiveLayers {
   private final DirtyKeys dirtyTracks = new DirtyKeys();
   private final DirtyKeys dirtyZones = new DirtyKeys();
 
-  /** True if the message belongs to one of these layers (and was applied). */
+  /** True if the record belongs to one of these layers (and was applied). */
   boolean apply(String topic, String key, AggEvent event) {
     if (Topics.TRACKS_AGG.equals(topic)) {
       if (event == null) {

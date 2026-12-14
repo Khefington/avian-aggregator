@@ -10,9 +10,9 @@ interface Props {
 const fmt = new Intl.NumberFormat();
 
 /**
- * Asks to confirm a Clear, and lets the user keep some species. Kept species aren't touched by the
- * Clear: their totals, history, tracks and anything of theirs still on the way carry on. Effort is
- * always cleared, so their birds per hour starts again.
+ * Asks to confirm a Clear, and lets the user retain some species. Retained species aren't touched
+ * by the Clear: their totals, history, tracks and anything of theirs still on the way carry on.
+ * Effort is always cleared, so their birds per hour starts again.
  */
 export function ClearDialog({ species, onCancel, onClear }: Props) {
   const [keep, setKeep] = useState<Set<string>>(new Set());

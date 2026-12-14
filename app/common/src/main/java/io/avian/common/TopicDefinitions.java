@@ -6,8 +6,8 @@ import java.util.Map;
 import org.apache.kafka.clients.admin.NewTopic;
 
 /**
- * Every topic the app uses and its settings: lanes, copies across brokers, and how long messages
- * are kept.
+ * Every topic the app uses and its settings: partitions, replication factor (copies across
+ * brokers), and how long records are kept.
  */
 public final class TopicDefinitions {
   private static final String SEVEN_DAYS_MS = String.valueOf(Duration.ofDays(7).toMillis());

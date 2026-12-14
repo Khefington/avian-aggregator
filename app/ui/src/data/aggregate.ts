@@ -77,8 +77,8 @@ export function hexesOf(cells: Iterable<CellCount>, effort: Map<string, EffortCo
     a.top = a.top.sort((x, y) => y.value - x.value).slice(0, 5);
     out.push(a);
   }
-  // Keep a fixed order (by hexagon id), never by value: sorting by value made React move thousands
-  // of map shapes on every update, which made the map flicker while data streamed in.
+  // Keep a fixed order (by hexagon id), never by value: sorting by value would make React move
+  // thousands of map shapes on every update, and the map would flicker while data streams in.
   return out.sort((x, y) => (x.cell < y.cell ? -1 : x.cell > y.cell ? 1 : 0));
 }
 

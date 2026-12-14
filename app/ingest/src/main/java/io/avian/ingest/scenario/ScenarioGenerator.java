@@ -14,7 +14,7 @@ import java.util.Deque;
 import java.util.List;
 
 /**
- * Makes one run's simulated reports: checklists with their sightings, GPS fixes, migration routes
+ * Makes one run's simulated records: checklists with their sightings, GPS fixes, migration routes
  * and zones. Sightings are handed out in the order their checklists were made, so one checklist's
  * sightings can be split across two batches.
  */
@@ -42,7 +42,7 @@ final class ScenarioGenerator {
     return ScenarioBatch.of(tagModel.currentPlans(), zoneModel.restart(now));
   }
 
-  /** A zone outside the schedule, for the automatic Clear's must-not-survive reports. */
+  /** A zone outside the schedule, for the automatic Clear's must-not-survive records. */
   Zone extraZone(long now) {
     return zoneModel.extra(now);
   }

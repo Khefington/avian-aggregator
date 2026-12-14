@@ -19,11 +19,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The live map (sightings per hexagon and species, effort per hexagon), kept in memory by every
- * copy of the view.
+ * instance of the view.
  *
- * Each aggregator only holds the totals for its own lanes. Instead of asking each aggregator, every
- * view reads all lanes of the aggregate topics (see AggregateConsumer), so every view has the same
- * map and a browser sees the same thing whichever copy answers.
+ * Each aggregator only holds the totals for its own partitions. Instead of asking each aggregator,
+ * every view reads all partitions of the aggregate topics (see AggregateConsumer), so every view
+ * has the same map and a browser sees the same thing whichever copy answers.
  */
 public final class AggregateView implements Managed {
 
@@ -138,15 +138,15 @@ public final class AggregateView implements Managed {
     return control.currentResetId();
   }
 
-  /** Species the current Clear kept (empty if it cleared everything or there was none). */
+  /** Species the current Clear retained (empty if it cleared everything or there was none). */
   public List<String> currentRetain() {
     var m = control.latest();
     return m == null ? List.of() : m.retainSpecies();
   }
 
   /**
-   * How many aggregate lanes (sightings, effort, tracks, zones) have finished applying the current
-   * Clear.
+   * How many aggregate partitions (sightings, effort, tracks, zones) have finished applying the
+   * current Clear.
    */
   public int partitionsReset() {
     long current = currentResetId();

@@ -24,8 +24,8 @@ import org.slf4j.LoggerFactory;
 /**
  * This service's copy of the ledger (avian.ingest.ledger): how far each taken file has been sent.
  *
- * The ledger note is sent in the same transaction as the file's reports, so "the ledger says line N
- * is done" and "reports 1 to N are in Kafka" are always both true or both false. That is what makes
+ * The ledger note is sent in the same transaction as the file's records, so "the ledger says line N
+ * is done" and "records 1 to N are in Kafka" are always both true or both false. That is what makes
  * a crash in the middle of a file safe: after a restart, reading carries on from line N + 1.
  */
 public final class IngestLedger {
@@ -46,9 +46,9 @@ public final class IngestLedger {
   }
 
   /**
-   * Reads the ledger from the beginning to its latest finished entry. Must run after the producer
-   * is set up, which cancels any transaction a previous run of this copy left half done; otherwise
-   * reading could wait behind it.
+   * Reads the ledger from the beginning to its latest committed entry. Must run after the producer
+   * is set up, which cancels any transaction a previous run of this instance left half done;
+   * otherwise reading could wait behind it.
    */
   public static IngestLedger load(KafkaSettings settings, Duration timeout) {
     IngestLedger ledger = new IngestLedger();
@@ -67,7 +67,8 @@ public final class IngestLedger {
           .toList();
       consumer.assign(parts);
       consumer.seekToBeginning(parts);
-      // For a reader that only sees finished transactions, this is the end of the finished entries.
+      // For a reader that only sees committed transactions, this is the end of the committed
+      // entries.
       Map<TopicPartition, Long> end = consumer.endOffsets(parts);
       Instant deadline = Instant.now().plus(timeout);
 

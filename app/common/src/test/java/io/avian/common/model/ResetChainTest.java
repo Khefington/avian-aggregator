@@ -7,7 +7,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the rule for whether a report from an earlier round still counts after one or more Clears.
+ * Tests the rule for whether a record from an earlier generation still counts after one or more
+ * Clears.
  */
 class ResetChainTest {
   private static ResetMarker full(long id) {
@@ -40,7 +41,7 @@ class ResetChainTest {
     ResetChain c = ResetChain.empty().append(keep(100, "robin"));
     assertThat(c.accepts(0, "robin")).isTrue();
     assertThat(c.accepts(0, "jay")).isFalse();
-    assertThat(c.accepts(0, null)).isFalse(); // effort is never kept by a Clear
+    assertThat(c.accepts(0, null)).isFalse(); // effort is never retained by a Clear
   }
 
   @Test
@@ -52,7 +53,7 @@ class ResetChainTest {
     assertThat(c.survivingSince(200)).isEqualTo(Set.of("robin", "jay"));
     assertThat(c.survivingSince(300)).isNull();
     c = c.append(full(400));
-    assertThat(c.accepts(300, "robin")).isFalse(); // a Clear that kept nothing in between ends it
+    assertThat(c.accepts(300, "robin")).isFalse(); // a Clear in between didn't retain Robins: thrown away
     assertThat(c.accepts(0, "robin")).isFalse();
   }
 
@@ -81,7 +82,7 @@ class ResetChainTest {
     }
     assertThat(c.markers()).hasSize(ResetChain.MAX);
     assertThat(c.truncated()).isTrue();
-    assertThat(c.accepts(0, "robin")).isFalse(); // from a round too old to know about: thrown away
+    assertThat(c.accepts(0, "robin")).isFalse(); // from a generation too old to know about: thrown away
     assertThat(c.accepts(ResetChain.MAX, "robin")).isTrue();
   }
 

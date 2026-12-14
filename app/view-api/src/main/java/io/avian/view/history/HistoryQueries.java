@@ -16,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reads the history: the map at a moment (everything in the round current at that time, up to that
- * time, plus what a Clear carried into it), and the timeline the slider draws.
+ * Reads the history: the map at a moment (everything in the generation current at that time, up to
+ * that time, plus what a Clear carried into it), and the timeline the slider draws.
  */
 final class HistoryQueries {
   static final long BUCKET_MS = 10_000;
@@ -30,7 +30,7 @@ final class HistoryQueries {
     this.db = db;
   }
 
-  /** The Clear in effect at time T, as [round, start time], or [0, null] before any Clear. */
+  /** The Clear in effect at time T, as [generation, start time], or [0, null] before any Clear. */
   private long[] generationAt(Connection conn, long atMs) throws SQLException {
     try (PreparedStatement ps = conn.prepareStatement(
         "SELECT gen, at_ms FROM resets WHERE at_ms <= ? ORDER BY at_ms DESC LIMIT 1")) {
@@ -46,7 +46,7 @@ final class HistoryQueries {
       Connection conn = db.connection();
       long[] g = generationAt(conn, atMs);
       List<CellCount> cells = new ArrayList<>();
-      // Totals carried in by a Clear (kept species) plus this round's tallies up to T.
+      // Totals carried in by a Clear (retained species) plus this generation's buckets up to T.
       try (PreparedStatement ps = conn.prepareStatement(
           "SELECT cell, species, SUM(s), SUM(b), SUM(since_s), SUM(since_b), MAX(carried) FROM ("
               + " SELECT cell, species, sightings s, birds b, 0 since_s, 0 since_b, 1 carried"
@@ -115,7 +115,7 @@ final class HistoryQueries {
   }
 
   /**
-   * Activity per step (all rounds) plus Clear markers, for the slider.
+   * Activity per step (all generations) plus Clear markers, for the slider.
    *
    * @param fit start the timeline just before the first activity or Clear, so a few minutes of data
    *   fill the width instead of a thin sliver at the end of a mostly empty hour

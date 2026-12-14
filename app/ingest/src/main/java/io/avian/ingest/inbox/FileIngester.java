@@ -26,7 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Turns inbox files into Kafka messages, exactly once. A copy of the service takes a file by
+ * Turns inbox files into Kafka records, exactly once. A instance of the service takes a file by
  * renaming it, which only one copy can win. FileProcessor then sends it in batches, each with a
  * ledger note, so after a crash the file carries on where the ledger says. Finished files go to
  * processed/, unreadable ones to failed/, and rejected lines are listed in rejects/.
@@ -80,7 +80,7 @@ public final class FileIngester implements Managed {
         && control.chain().markers().stream().anyMatch(m -> m.resetId() == resetId);
   }
 
-  /** The latest Clear (0 if none): the round new reports are stamped with. */
+  /** The latest Clear (0 if none): the generation new records are stamped with. */
   public long currentResetId() {
     return control == null ? 0 : control.currentResetId();
   }
@@ -135,8 +135,8 @@ public final class FileIngester implements Managed {
       }
       stats.lastError.set(null);
     } catch (ProducerFencedException | OutOfOrderSequenceException | AuthorizationException e) {
-      // Can't recover: another live copy is using our transaction name. Stop, so the health check
-      // fails and Swarm restarts this copy.
+      // Can't recover: another live instance is using our transaction name. Stop, so the health
+      // check fails and Swarm restarts this instance.
       fatal = true;
       stats.lastError.set("FATAL " + e);
       LOG.error("Fatal producer error; ingester stopped, health check will fail", e);
@@ -162,7 +162,7 @@ public final class FileIngester implements Managed {
       try {
         Files.move(file, target, StandardCopyOption.ATOMIC_MOVE);
       } catch (NoSuchFileException e) {
-        continue; // another copy took it first
+        continue; // another instance took it first
       } catch (AtomicMoveNotSupportedException e) {
         throw new IllegalStateException("Inbox and processing dirs must be on one filesystem", e);
       }

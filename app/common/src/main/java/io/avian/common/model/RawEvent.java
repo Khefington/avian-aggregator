@@ -3,13 +3,13 @@ package io.avian.common.model;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
- * One message on a raw topic: a sighting, a checklist, a GPS fix, a planned route, a zone, or a
+ * One record on a raw topic: a sighting, a checklist, a GPS fix, a planned route, a zone, or a
  * Clear marker.
  *
- * @param resetGen for a report: the round it was sent in (the latest Clear the sender knew about, 0
- *   if none). For a Clear marker: this Clear's id. The aggregator only counts a report from the
- *   round its lane is in, so a report sent before a Clear is never counted after it, even if it
- *   arrives late.
+ * @param resetGen for a record: the generation it was sent in (the latest Clear the sender knew
+ *   about, 0 if none). For a Clear marker: this Clear's id. The aggregator only counts a record
+ *   from the generation its partition is in, so a record sent before a Clear is never counted after
+ *   it, even if it arrives late.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record RawEvent(RawEventType type, long resetGen, Sighting sighting, Checklist checklist,

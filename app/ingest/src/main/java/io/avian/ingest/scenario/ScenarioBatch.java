@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One step's worth of simulated reports. Routes are sent before fixes, so a leg's route always
+ * One step's worth of simulated records. Routes are sent before fixes, so a leg's route always
  * arrives before the leg's first fix.
  *
  * @param sightingChecklist which checklist each sighting belongs to, in the same order
@@ -30,7 +30,7 @@ record ScenarioBatch(List<SightingRow> sightings, List<String> sightingChecklist
     return new ScenarioBatch(sightings, sightingChecklist, checklists, fixes, routes, more);
   }
 
-  /** Adds everything in this batch to an answer key, in the order it is sent. */
+  /** Adds everything in this batch to an oracle, in the order it is sent. */
   void recordInto(ExpectedCounts oracle) {
     routes.forEach(oracle::addRoute);
     zones.forEach(oracle::addZone);

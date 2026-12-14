@@ -10,20 +10,20 @@ import org.rocksdb.RocksDB;
 import org.rocksdb.WriteBufferManager;
 
 /**
- * Puts one cap on the memory used by the aggregator's on-disk storage (RocksDB).
+ * Puts one cap on the memory used by the aggregator's state stores (on-disk RocksDB databases).
  *
  * Normally every piece of storage gets its own memory cache. With several counters, each split into
- * up to 12 lanes plus spare copies, that adds up to dozens of caches, enough to push the container
- * over its memory limit and get it killed. Here they all share one cache of a fixed size.
+ * up to 12 partitions plus standby replicas (spare copies), that adds up to dozens of caches,
+ * enough to push the container over its memory limit and get it killed. Here they all share one
+ * cache of a fixed size.
  */
 public final class BoundedRocksDb implements RocksDBConfigSetter {
   static {
-    // Load the storage engine's native library now: this class is set up before Kafka Streams would
-    // load it.
+    // Load RocksDB's native library now: this class is set up before Kafka Streams would load it.
     RocksDB.loadLibrary();
   }
 
-  /** The total memory, in bytes, that all storage in this aggregator may use for caching. */
+  /** The total memory, in bytes, that all state stores in this aggregator may use for caching. */
   static final long TOTAL_BYTES =
       Long.getLong("avian.rocksdb.total.mb", Long.parseLong(
           System.getenv().getOrDefault("ROCKSDB_TOTAL_MB", "96"))) * 1024 * 1024;

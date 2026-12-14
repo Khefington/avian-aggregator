@@ -17,14 +17,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The message formats: one JSON Schema per topic, registered in the Schema Registry. The registry
+ * The record formats: one JSON Schema per topic, registered in the Schema Registry. The registry
  * refuses any change to a format that would break programs already reading it. Messages stay plain
  * JSON, so every program, Kafka's command-line tools and the Kafbat UI can read them directly.
  */
 public final class SchemaContracts {
   private static final Logger LOG = LoggerFactory.getLogger(SchemaContracts.class);
 
-  /** Which schema file (under /schemas) describes each topic's messages. */
+  /** Which schema file (under /schemas) describes each topic's records. */
   public static final Map<String, String> BY_TOPIC = new LinkedHashMap<>();
 
   static {

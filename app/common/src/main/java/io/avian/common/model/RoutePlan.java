@@ -4,8 +4,8 @@ import java.util.List;
 
 /**
  * A tagged bird's planned route for one leg of its journey: where it is expected to be from startMs
- * to endMs. Sent before the leg's first GPS fix and down the same lane, so the globe can draw the
- * route dashed and the bird's real positions as a solid line over it.
+ * to endMs. Sent before the leg's first GPS fix and down the same partition, so the globe can draw
+ * the route dashed and the bird's real positions as a solid line over it.
  *
  * @param path the route as [longitude, latitude] points at evenly spaced moments from start to end
  *   (at least 2)

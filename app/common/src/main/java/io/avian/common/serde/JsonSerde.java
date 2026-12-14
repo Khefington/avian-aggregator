@@ -9,9 +9,8 @@ import org.apache.kafka.common.serialization.Serde;
 import org.apache.kafka.common.serialization.Serializer;
 
 /**
- * Turns the app's records into JSON for Kafka and back. JSON keeps every message readable with
- * ordinary tools; a compact binary format (Avro or Protobuf) would be the next step if many more
- * programs wrote to these topics.
+ * Turns the app's records into JSON for Kafka and back. JSON keeps every record readable with
+ * ordinary tools.
  */
 public final class JsonSerde<T> implements Serde<T> {
 
@@ -46,7 +45,7 @@ public final class JsonSerde<T> implements Serde<T> {
   public Deserializer<T> deserializer() {
     return (topic, bytes) -> {
       if (bytes == null) {
-        return null; // an empty message means "removed" (a tombstone)
+        return null; // an empty record means "removed" (a tombstone)
       }
       try {
         return MAPPER.readValue(bytes, type);

@@ -28,14 +28,14 @@ import org.slf4j.LoggerFactory;
 /**
  * 24 hours of map history, by arrival time, in a small database inside each view.
  *
- * The aggregator sends 10-second tallies to avian.history in its exactly-once transactions. This
- * class reads only finished transactions and adds the tallies up per round, slot, hexagon and
- * species. Each view rebuilds its own copy from the topic at startup (the topic keeps 25 hours),
- * like the live map.
+ * The aggregator sends 10-second buckets to avian.history in its exactly-once transactions. This
+ * class reads only committed transactions (read_committed) and adds the buckets up per generation,
+ * bucket, hexagon and species. Each view rebuilds its own copy from the topic at startup (the topic
+ * keeps 25 hours), like the live map.
  *
  * Clears are kept as markers, so going back past a Clear shows the old map, marked archived. A
- * Clear that keeps species also sends the kept totals the new round starts from, so the map at any
- * moment is "carried totals + tallies so far".
+ * Clear that retains species also sends the retained totals the new generation starts from, so the
+ * map at any moment is "carried totals + buckets so far".
  */
 public final class HistoryStore implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(HistoryStore.class);
@@ -150,7 +150,7 @@ public final class HistoryStore implements Managed {
     }
   }
 
-  /** Adds up the messages in memory first, then saves them with one bulk update per table. */
+  /** Adds up the records in memory first, then saves them with one bulk update per table. */
   private void ingest(ConsumerRecords<String, byte[]> records) throws SQLException {
     HistoryBatch batch = new HistoryBatch();
     long cutoff = System.currentTimeMillis() - retentionMs();
