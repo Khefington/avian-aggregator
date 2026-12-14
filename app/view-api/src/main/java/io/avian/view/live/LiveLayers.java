@@ -11,9 +11,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The globe's live layers: tagged birds' tracks (with their predicted routes) and the zones the
- * scenario player published. Filled from {@code avian.tracks.agg} and {@code avian.zones.agg}; a
- * Clear's tombstones remove entries like any other key.
+ * The globe's live layers: tagged birds' tracks (with their planned routes) and the zones the
+ * scenario player published. Filled from avian.tracks.agg and avian.zones.agg; a Clear's tombstones
+ * remove them like any other key.
  */
 public final class LiveLayers {
   private final Map<String, Track> tracks = new ConcurrentHashMap<>();
@@ -21,7 +21,7 @@ public final class LiveLayers {
   private final DirtyKeys dirtyTracks = new DirtyKeys();
   private final DirtyKeys dirtyZones = new DirtyKeys();
 
-  /** True if the topic is one of these layers' (and the record was applied). */
+  /** True if the message belongs to one of these layers (and was applied). */
   boolean apply(String topic, String key, AggEvent event) {
     if (Topics.TRACKS_AGG.equals(topic)) {
       if (event == null) {

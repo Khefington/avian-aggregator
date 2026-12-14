@@ -5,9 +5,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Takes {@link ResourceSample}s: CPU as cores used since the previous sample, memory as it is now.
- * In a container the figures are the container's (cgroup); outside one (the dev cluster) they are
- * this process's own CPU time and resident memory.
+ * Takes CPU and memory readings: CPU as cores used since the previous reading, memory as it is now.
+ * Inside a container the figures are the container's; outside one (the development cluster) they
+ * are this program's own.
  */
 public final class ResourceSampler {
   private final String service;
@@ -69,7 +69,9 @@ public final class ResourceSampler {
     return 0;
   }
 
-  /** This process's resident memory (VmRSS), or the JVM's committed memory if /proc is missing. */
+  /**
+   * This program's memory in use (VmRSS from /proc), or what Java has reserved if /proc is missing.
+   */
   private static long residentBytes() {
     try {
       for (String line : Files.readAllLines(Path.of("/proc/self/status"))) {
@@ -78,7 +80,7 @@ public final class ResourceSampler {
         }
       }
     } catch (Exception e) {
-      // fall through
+      // can't read /proc: use the fallback below
     }
     Runtime rt = Runtime.getRuntime();
     return rt.totalMemory();

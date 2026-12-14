@@ -12,8 +12,8 @@ import jakarta.ws.rs.core.MediaType;
 import java.sql.SQLException;
 
 /**
- * {@code GET /api/history/timeline?from=&to=&points=}: activity and Clear markers for the scrubber.
- * {@code GET /api/history/map?at=}: the map as it was at that moment (arrival time).
+ * The history API. GET /api/history/timeline (with from, to and points) gives the activity and
+ * Clear markers for the slider. GET /api/history/map (with at) gives the map as it looked then.
  */
 @Path("/history")
 @Produces(MediaType.APPLICATION_JSON)

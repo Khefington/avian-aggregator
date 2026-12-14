@@ -27,14 +27,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Browser-facing API under {@code /api}.
+ * The web API the page uses, under /api:
  *
- * <ul>
- *   <li>{@code GET /api/snapshot}: full state (also used by the verifier)
- *   <li>{@code GET /api/stream}: SSE: snapshot, then diffs
- *   <li>{@code GET /api/stats}: totals, reset progress, which replica answered
- *   <li>{@code POST /api/reset}: return to "no sightings reported" (open to anyone, by request)
- * </ul>
+ * - GET /api/snapshot: the whole current map (the tests use it too)
+ * - GET /api/stream: a live stream: the whole map, then the changes as they happen
+ * - GET /api/stats: totals, how far the latest Clear has got, and which copy of the view answered
+ * - POST /api/reset: Clear the map (anyone may)
  */
 @Path("/")
 @Produces(MediaType.APPLICATION_JSON)
@@ -86,9 +84,9 @@ public class ApiResource {
   }
 
   /**
-   * Clears the map for everyone. Optional JSON body {@code {"retainSpecies": ["American Robin"]}}
-   * keeps those species untouched (counts, history, tracks and their in-flight data); an empty
-   * body or list clears everything. Observer effort is always cleared.
+   * Clears the map for everyone. An optional body {"retainSpecies": ["American Robin"]} keeps those
+   * species as they are (totals, history, tracks, and their reports still on the way); no body or
+   * an empty list clears everything. Effort is always cleared.
    */
   @POST
   @Path("reset")

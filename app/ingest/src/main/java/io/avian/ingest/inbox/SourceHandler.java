@@ -3,22 +3,24 @@ package io.avian.ingest.inbox;
 import io.avian.common.csv.CsvRow;
 import java.util.List;
 
-/** Converts rows of one kind of file into Kafka records. One implementation per file format. */
+/**
+ * Turns the rows of one kind of file into Kafka messages. There is one of these per file format.
+ */
 public interface SourceHandler {
 
-  /** Throws {@link IllegalArgumentException} if the file can't be processed at all. */
+  /** Raises IllegalArgumentException if the file can't be used at all. */
   void validateHeader(List<String> header);
 
   /**
-   * Maps one row to a record, or to a rejection with a human-readable reason.
+   * Turns one row into a message, or a rejection with a readable reason.
    *
-   * @param resetGen the reset generation the file was claimed under; must be stamped on the record
+   * @param resetGen the round the file was taken in; it must be stamped on the message
    */
   MappedRow map(CsvRow row, String claimId, long resetGen);
 
   /**
-   * True if each row belongs to one species, so a Clear that retains species can keep some rows of
-   * a file and drop the rest. False (observer effort) means a Clear always drops the whole file.
+   * True if each row is about one species, so a Clear that keeps species can keep some rows of a
+   * file and drop the rest. False (effort) means a Clear always drops the whole file.
    */
   default boolean perSpecies() {
     return false;

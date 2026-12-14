@@ -5,22 +5,20 @@ import java.util.Deque;
 import java.util.function.LongSupplier;
 
 /**
- * Events per second over a sliding window, on a monotonic clock.
+ * Measures "events per second" averaged over the last few seconds.
  *
- * Kafka delivers committed data in bursts (one per transaction commit), so a rate computed
- * between two arbitrary messages jumps from 0 to several times the true value. This averages over
- * a window instead, and does it the way counter rates are usually computed
- *
- * Until a full window has elapsed the base is the start, so the rate is right from the first
- * second instead of ramping up. When events stop, the base moves past them and the rate falls to 0.
+ * Kafka hands over committed reports in bursts (one per commit), so a rate measured between two
+ * single reports jumps between 0 and several times the real value. Averaging over a window smooths
+ * that out. Until a full window has passed, the average is taken since the start, so the rate is
+ * right from the first second. When events stop, the rate falls to 0.
  */
 public final class RateWindow {
-  // never divide by less: no start spikes
+  // never divide by less than a quarter second, so the first moments don't show huge rates
   private static final long MIN_SPAN_NANOS = 250_000_000L;
 
   private final long windowNanos;
   private final LongSupplier nanos;
-  /** (time, cumulative count after that add), oldest first, all newer than the base. */
+  /** Recent samples, oldest first, as (time, total count so far). */
   private final Deque<long[]> samples = new ArrayDeque<>();
   private long cumulative;
   private long baseTime;
@@ -39,7 +37,7 @@ public final class RateWindow {
     this(windowMillis, System::nanoTime);
   }
 
-  /** Records {@code count} events now. Negative counts are ignored. */
+  /** Records that count events happened just now. Negative counts are ignored. */
   public synchronized void add(long count) {
     long now = nanos.getAsLong();
     if (count > 0) {
@@ -49,7 +47,7 @@ public final class RateWindow {
     advanceBase(now);
   }
 
-  /** Average events per second over roughly the last window (or since {@link #reset()}). */
+  /** Average events per second over about the last window (or since the last reset()). */
   public synchronized double perSecond() {
     long now = nanos.getAsLong();
     advanceBase(now);
@@ -57,7 +55,7 @@ public final class RateWindow {
     return (cumulative - baseCumulative) * 1e9 / span;
   }
 
-  /** Forgets everything, e.g. after a Clear or when a new run starts. */
+  /** Forgets everything, for example after a Clear or when a new run starts. */
   public synchronized void reset() {
     samples.clear();
     cumulative = 0;
@@ -65,7 +63,7 @@ public final class RateWindow {
     baseTime = nanos.getAsLong();
   }
 
-  /** The base becomes the newest sample at or before the window start. */
+  /** Moves the start of the window forward to the newest sample at or before it. */
   private void advanceBase(long now) {
     while (!samples.isEmpty() && samples.peekFirst()[0] <= now - windowNanos) {
       long[] s = samples.pollFirst();
@@ -73,7 +71,7 @@ public final class RateWindow {
       baseCumulative = s[1];
     }
     if (samples.isEmpty() && now - baseTime > windowNanos) {
-      // Idle for longer than the window: slide the base so the rate reads 0, not a stale average.
+      // Nothing happened for longer than the window: move the start up so the rate reads 0.
       baseTime = now - windowNanos;
       baseCumulative = cumulative;
     }

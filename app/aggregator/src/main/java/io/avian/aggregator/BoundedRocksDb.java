@@ -10,22 +10,20 @@ import org.rocksdb.RocksDB;
 import org.rocksdb.WriteBufferManager;
 
 /**
- * Caps RocksDB's native memory for the whole process.
+ * Puts one cap on the memory used by the aggregator's on-disk storage (RocksDB).
  *
- * By default every store instance gets its own block cache and write buffers. With 2 counters x
- * 3 stores x up to 12 partitions, plus standbys, that's dozens of instances, enough native memory
- * to get the container OOM-killed under its limit. Here all instances share one LRU cache, and the
- * memtables are charged against that same cache, as the Kafka Streams memory-management guide
- * recommends.
+ * Normally every piece of storage gets its own memory cache. With several counters, each split into
+ * up to 12 lanes plus spare copies, that adds up to dozens of caches, enough to push the container
+ * over its memory limit and get it killed. Here they all share one cache of a fixed size.
  */
 public final class BoundedRocksDb implements RocksDBConfigSetter {
   static {
-    // Kafka Streams loads the native library when it opens the first store; this class is
-    // initialised earlier (when the config is parsed), so load it here first.
+    // Load the storage engine's native library now: this class is set up before Kafka Streams would
+    // load it.
     RocksDB.loadLibrary();
   }
 
-  /** Total native memory for block cache + memtables, all stores in this JVM. */
+  /** The total memory, in bytes, that all storage in this aggregator may use for caching. */
   static final long TOTAL_BYTES =
       Long.getLong("avian.rocksdb.total.mb", Long.parseLong(
           System.getenv().getOrDefault("ROCKSDB_TOTAL_MB", "96"))) * 1024 * 1024;
@@ -49,6 +47,6 @@ public final class BoundedRocksDb implements RocksDBConfigSetter {
 
   @Override
   public void close(String storeName, Options options) {
-    // Intentionally empty
+    // nothing to free: the shared cache lives as long as the program
   }
 }

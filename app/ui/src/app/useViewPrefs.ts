@@ -5,7 +5,10 @@ import type { SidebarTab } from "./Sidebar";
 
 const ALL_LAYERS: Layers = { hexes: true, tracks: true, flyway: true, hpai: true, sanctuary: true };
 
-/** View choices this browser remembers: 2D or 3D, globe layers, rendering, the open side panel. */
+/**
+ * The view choices this browser remembers: 2D or 3D, globe layers, how the globe is drawn, and the
+ * open panel.
+ */
 export function useViewPrefs() {
   const [view3d, setView3d] = useState<boolean>(() => loadPref("avian.view3d", false));
   const [layers, setLayersState] = useState<Layers>(() => loadPref("avian.layers", ALL_LAYERS));

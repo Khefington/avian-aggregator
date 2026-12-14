@@ -1,6 +1,8 @@
 package io.avian.common.model;
 
-/** Running effort totals for one H3 cell. */
+/**
+ * The running effort totals for one hexagon: how many checklists and how many minutes of looking.
+ */
 public record EffortCount(String cell, long checklists, long minutes) {
 
   public static EffortCount first(Checklist c) {

@@ -5,9 +5,9 @@ import java.util.List;
 import java.util.SplittableRandom;
 
 /**
- * Builds one deliberately exaggerated migration leg: the whole length of a flyway, swinging
- * 300 to 700 km to either side in one to two and a half big S-curves. The swing tapers to zero at
- * both ends, so consecutive legs (north, then south, then north...) join up.
+ * Draws one deliberately exaggerated migration leg: the whole length of a flyway, swinging 300 to
+ * 700 km to either side in one to two and a half big S-curves. The swing shrinks to nothing at both
+ * ends, so one leg joins smoothly onto the next (north, then south, then north again).
  */
 final class MigrationLeg {
   /** Points per route: enough for smooth curves on the globe. */
@@ -15,7 +15,7 @@ final class MigrationLeg {
 
   private MigrationLeg() {}
 
-  /** {@code [lon, lat]} from one end of the flyway to the other. */
+  /** The leg as [longitude, latitude] points from one end of the flyway to the other. */
   static List<double[]> path(FlywayRoute flyway, boolean northbound, SplittableRandom rnd) {
     double amplitudeKm = (300 + rnd.nextDouble() * 400) * (rnd.nextBoolean() ? 1 : -1);
     double waves = 1 + rnd.nextInt(4) * 0.5;
@@ -25,7 +25,7 @@ final class MigrationLeg {
       double s = i / (double) (SAMPLES - 1);
       double taper = Math.sin(Math.PI * s);
       double offset = amplitudeKm * taper * Math.sin(2 * Math.PI * waves * s + phase);
-      double f = northbound ? 1 - s : s; // route points run north to south
+      double f = northbound ? 1 - s : s; // the flyway's points run north to south
       double[] p = RouteGeometry.along(flyway.points(), f, offset);
       out.add(new double[] {round(p[1]), round(p[0])});
     }

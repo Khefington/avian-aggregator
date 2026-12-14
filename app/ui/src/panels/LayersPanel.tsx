@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CellAggregate } from "../data/aggregate";
-// globeStyle has no Cesium imports, so the panel can share it without pulling in the globe chunk.
+// globeStyle doesn't load Cesium, so the panel can use it without downloading the globe.
 import { TRACK_COLORS, TRACKED_SPECIES, ZONE_STYLE } from "../globe/globeStyle";
 import type { Detail, Layers } from "../globe/globeTypes";
 import { ZONE_LABELS, zoneCounts, type Zone, type ZoneKind } from "../data/zones";
 
 const fmt = new Intl.NumberFormat();
 
+/** What the globe last reported, shown at the bottom of the panel. */
 export interface GlobeStatus {
   renderer: { webgl: boolean; renderer: string; software: boolean };
   profile: "low" | "full" | "cpu";
@@ -35,10 +36,14 @@ const DETAILS: { id: Detail; label: string; title: string }[] = [
   { id: "cpu", label: "CPU only", title: "No WebGL at all: drawn by the CPU on a 2D canvas" },
 ];
 
-/** The globe's layer switches, live sightings per zone, the track legend and the renderer. */
+/**
+ * The globe's layer switches, live sightings per zone, the track colors, and how the globe is
+ * drawn.
+ */
 export function LayersPanel({ zones, hexes, layers, setLayers, detail, setDetail, status, globeOpen,
   onOpenGlobe }: Props) {
-  // Zone counts are point-in-polygon per hexagon: recompute at most every 2 s.
+  // Counting sightings per zone means checking every hexagon against every zone, so do it at most
+  // every 2 seconds.
   const [counts, setCounts] = useState<number[]>([]);
   useEffect(() => {
     const id = window.setTimeout(() => setCounts(zoneCounts(zones, hexes)), counts.length ? 2000 : 0);

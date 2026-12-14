@@ -12,9 +12,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@code GET /api/zones}: the zones on the map right now (published by the scenario player and
- * removed by a Clear), as a GeoJSON FeatureCollection. Polygons carry their ring; control zones are
- * a Point with a {@code radiusKm} property. The live stream carries the same zones.
+ * GET /api/zones: the zones on the map right now (published by the scenario player, removed by a
+ * Clear), as GeoJSON. Flyways and sanctuaries carry their outline; a control zone is a center point
+ * with a radiusKm. The live stream carries the same zones.
  */
 @Path("/zones")
 @Produces("application/geo+json")

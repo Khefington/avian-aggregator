@@ -17,17 +17,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The message contract: one JSON Schema per topic value, registered in Confluent Schema Registry
- * under the usual subject with BACKWARD compatibility, so a change that would
- * break existing readers is refused by the registry.
- *
- * Records stay plain JSON so every consumer, Kafka's CLI, and
- * the Kafbat UI read them as-is.
+ * The message formats: one JSON Schema per topic, registered in the Schema Registry. The registry
+ * refuses any change to a format that would break programs already reading it. Messages stay plain
+ * JSON, so every program, Kafka's command-line tools and the Kafbat UI can read them directly.
  */
 public final class SchemaContracts {
   private static final Logger LOG = LoggerFactory.getLogger(SchemaContracts.class);
 
-  /** Topic -> schema resource under /schemas. */
+  /** Which schema file (under /schemas) describes each topic's messages. */
   public static final Map<String, String> BY_TOPIC = new LinkedHashMap<>();
 
   static {
@@ -59,7 +56,7 @@ public final class SchemaContracts {
     }
   }
 
-  /** Registers every subject, retrying in the background until the registry answers. */
+  /** Registers every schema, retrying in the background until the registry answers. */
   public static void registerInBackground(KafkaSettings settings) {
     String url = settings.getSchemaRegistryUrl();
     if (url == null || url.isBlank()) {

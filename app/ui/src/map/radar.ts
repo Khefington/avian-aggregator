@@ -1,12 +1,12 @@
 import type { Metric } from "../data/types";
 
 /**
- * Weather-radar style scale (after the NWS reflectivity palette): cyan and blue for light activity,
- * greens, then yellow, orange and red for heavy, magenta for extreme.
+ * A weather-radar style color scale (like the National Weather Service's): cyan and blue for light
+ * activity, greens, then yellow, orange and red for heavy, magenta for extreme.
  *
- * Thresholds are fixed absolute amounts, like dBZ on a radar, not relative to the current maximum.
- * A hexagon only changes color when its own value crosses a step, so the map stays stable while
- * data streams in, and the same color means the same amount on every screen.
+ * The steps are fixed amounts, like on a radar, not relative to the current highest value. A
+ * hexagon only changes color when its own value crosses a step, so the map stays steady while data
+ * streams in, and the same color means the same amount on every screen.
  */
 export interface RadarStep {
   min: number;
@@ -25,7 +25,8 @@ const COLORS = [
   "#f800fd", // magenta
 ];
 
-// Per hexagon (H3 res 4, ~1,770 km²). Birds run ~4x sightings because of flocks.
+// The steps, per hexagon (about 1,770 square km). Birds run about 4 times sightings, because of
+// flocks.
 const THRESHOLDS: Record<Metric, number[]> = {
   sightings: [1, 2, 3, 5, 8, 13, 21, 34, 55],
   birds: [1, 4, 8, 16, 32, 64, 128, 256, 512],

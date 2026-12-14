@@ -12,7 +12,10 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.Map;
 
-/** {@code /api/scenario}: status, start, stop. The view proxies this for the browser. */
+/**
+ * The scenario player's web API (/api/scenario): status, start and stop. The view passes these
+ * calls on from the browser.
+ */
 @Path("/scenario")
 @Produces(MediaType.APPLICATION_JSON)
 public class ScenarioResource {
@@ -41,14 +44,14 @@ public class ScenarioResource {
     }
   }
 
-  /** The oracle: what the map must show once this run's data is processed (see the runner). */
+  /** The answer key: what the map must show once this run's reports are all counted. */
   @GET
   @Path("expected")
   public java.util.Map<String, Object> expected() {
     return runner.expected();
   }
 
-  /** Species the simulation can produce, for choosing what an auto-reset keeps. */
+  /** The species the simulation can produce, for choosing what an automatic Clear keeps. */
   @GET
   @Path("species")
   public java.util.List<String> species() {

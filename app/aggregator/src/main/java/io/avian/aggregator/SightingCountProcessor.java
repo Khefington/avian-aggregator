@@ -11,12 +11,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Counts sightings per species.
+ * Counts bird sightings per hexagon and species.
  *
- * One instance runs per input partition (a "task"). Because the raw topic is keyed by
- * h3cell or species, a task's store holds every count for the keys in its partition and no
- * other task touches them, so replicas need no locking. Under exactly once, the store
- * update, the output records and the input offset commit are one Kafka transaction.
+ * Each lane has its own copy of this counter. All reports for the same hexagon go down the same
+ * lane, so only one counter ever touches a given total and no locking is needed. With exactly-once,
+ * saving the new total, sending it on, and marking the report as read happen together in one
+ * transaction.
  */
 final class SightingCountProcessor extends AbstractGenerationalCounter<CellCount> {
   private static final Logger LOG = LoggerFactory.getLogger(SightingCountProcessor.class);

@@ -16,12 +16,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reads the history: the map at a moment (one query: everything in the generation current at T,
- * up to T, plus what a Clear carried into it), and the timeline the scrubber draws.
+ * Reads the history: the map at a moment (everything in the round current at that time, up to that
+ * time, plus what a Clear carried into it), and the timeline the slider draws.
  */
 final class HistoryQueries {
   static final long BUCKET_MS = 10_000;
-  /** Shortest span a fitted timeline shows: 30 bars of 10 s, enough to read a trend. */
+  /** The shortest span a fitted timeline shows: 30 bars of 10 seconds, enough to see a trend. */
   static final long MIN_FIT_SPAN_MS = 5 * 60_000L;
 
   private final HistoryDatabase db;
@@ -30,7 +30,7 @@ final class HistoryQueries {
     this.db = db;
   }
 
-  /** The Clear in effect at time T: [generation, startedAt], or [0, null] before any Clear. */
+  /** The Clear in effect at time T, as [round, start time], or [0, null] before any Clear. */
   private long[] generationAt(Connection conn, long atMs) throws SQLException {
     try (PreparedStatement ps = conn.prepareStatement(
         "SELECT gen, at_ms FROM resets WHERE at_ms <= ? ORDER BY at_ms DESC LIMIT 1")) {
@@ -46,7 +46,7 @@ final class HistoryQueries {
       Connection conn = db.connection();
       long[] g = generationAt(conn, atMs);
       List<CellCount> cells = new ArrayList<>();
-      // Carried-in totals (species a Clear retained) plus this generation's buckets up to T.
+      // Totals carried in by a Clear (kept species) plus this round's tallies up to T.
       try (PreparedStatement ps = conn.prepareStatement(
           "SELECT cell, species, SUM(s), SUM(b), SUM(since_s), SUM(since_b), MAX(carried) FROM ("
               + " SELECT cell, species, sightings s, birds b, 0 since_s, 0 since_b, 1 carried"
@@ -83,7 +83,10 @@ final class HistoryQueries {
     }
   }
 
-  /** Earliest activity or Clear in [from, to], minus a little padding; never earlier than from. */
+  /**
+   * The earliest activity or Clear between from and to, minus a little margin; never earlier than
+   * from.
+   */
   long fittedFrom(long from, long to) throws SQLException {
     Long first = null;
     synchronized (db.lock()) {
@@ -106,16 +109,16 @@ final class HistoryQueries {
     if (first == null) {
       return from; // nothing in range: show the range as asked
     }
-    long pad = Math.max(BUCKET_MS, (to - first) / 20); // 5% breathing room before the first bar
+    long pad = Math.max(BUCKET_MS, (to - first) / 20); // a 5% margin before the first bar
     long fitted = Math.min(first - pad, to - MIN_FIT_SPAN_MS);
     return Math.max(from, fitted);
   }
 
   /**
-   * Activity per step (all generations) plus Clear markers, for the scrubber.
+   * Activity per step (all rounds) plus Clear markers, for the slider.
    *
-   * @param fit start the axis just before the first activity or Clear in range, so a few minutes of
-   *     data fills the width instead of sitting in the last sliver of a mostly empty hour.
+   * @param fit start the timeline just before the first activity or Clear, so a few minutes of data
+   *   fill the width instead of a thin sliver at the end of a mostly empty hour
    */
   Timeline timeline(long fromMs, long toMs, int points, boolean fit, boolean caughtUp)
       throws SQLException {

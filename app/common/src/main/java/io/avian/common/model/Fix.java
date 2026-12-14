@@ -1,10 +1,11 @@
 package io.avian.common.model;
 
 /**
- * One GPS fix from a tagged bird (as a Movebank-style telemetry row would give it).
+ * One GPS position reported by a tagged bird.
  *
- * @param tagId the tag (one individual bird); the partition key, so a bird's fixes stay in order
- * @param species the tagged bird's species: what a Clear's "keep species" applies to
- * @param fixedAtMs when the tag recorded the position, epoch millis
+ * @param tagId the tag, which means one individual bird. All of a bird's fixes share this key, so
+ *   they stay in order.
+ * @param species the bird's species, which is what a Clear's "keep species" looks at
+ * @param fixedAtMs when the tag recorded the position (ms since 1970)
  */
 public record Fix(String tagId, String species, double lat, double lon, long fixedAtMs) {}

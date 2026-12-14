@@ -9,7 +9,7 @@ import type { CpuScene } from "./drawCpuGlobe";
 import { lifted } from "./cpuProjection";
 import { fixArc, progressAt } from "../globe/trackArcs";
 
-/** What is under the pointer: a bird (within 10 px of its dot), a hexagon, or a zone. */
+/** What is under the pointer: a bird (within 10 pixels of its dot), a hexagon, or a zone. */
 export function pickAt(p: GeoProjection, scene: CpuScene, x: number, y: number): string | null {
   if (scene.layers.tracks) {
     for (const t of scene.tracks.values()) {

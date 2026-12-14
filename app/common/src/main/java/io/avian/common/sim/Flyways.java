@@ -2,7 +2,10 @@ package io.avian.common.sim;
 
 import java.util.List;
 
-/** The four North American flyways' center lines, north to south. Simplified, for the demo. */
+/**
+ * The center lines of North America's four flyways (Atlantic, Mississippi, Central, Pacific), north
+ * to south. Simplified for the demo.
+ */
 public final class Flyways {
   public static final List<FlywayRoute> ALL = List.of(
       new FlywayRoute("Pacific", new double[][] {

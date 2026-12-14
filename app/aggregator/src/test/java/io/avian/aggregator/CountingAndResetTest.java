@@ -12,7 +12,7 @@ import java.util.Map;
 import org.apache.kafka.streams.KeyValue;
 import org.junit.jupiter.api.Test;
 
-/** Counting, and the plain Clear: nothing stamped before a Clear counts after it. */
+/** Tests basic counting and a plain Clear: nothing sent before a Clear is counted after it. */
 class CountingAndResetTest extends TopologyTestBase {
 
   @Test
@@ -56,10 +56,10 @@ class CountingAndResetTest extends TopologyTestBase {
   void dataFromBeforeAResetIsNeverCountedAfterIt() {
     send(sighting("84a", "Robin", 1), 0);
     reset(111);
-    // Late arrivals from generation 0, e.g. a chunk committed just after the marker: dropped.
+    // Late arrivals from before the Clear (for example, sent just before it): thrown away.
     send(sighting("84a", "Robin", 5), 0);
     send(sighting("84c", "Hawk", 1), 0);
-    // New data ingested under the new generation: counted from zero.
+    // New reports sent after the Clear: counted from zero.
     send(sighting("84a", "Robin", 2), 111);
 
     Map<String, AggEvent> counts = materialize(agg);
@@ -74,7 +74,8 @@ class CountingAndResetTest extends TopologyTestBase {
     reset(111);
     send(sighting("84a", "Robin", 1), 111);
     reset(222);
-    send(sighting("84a", "Robin", 1), 111); // ingested under 111, arrives after 222: dropped
+    // sent after Clear 111 but arrives after Clear 222: thrown away
+    send(sighting("84a", "Robin", 1), 111);
     send(sighting("84a", "Robin", 1), 222);
 
     assertThat(materialize(agg).get(AggKey.of("84a", "Robin")).count().sightings()).isEqualTo(1);

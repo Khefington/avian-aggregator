@@ -8,33 +8,42 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
+/** The view service's settings, read from its YAML config file (and environment variables). */
 public class ViewConfiguration extends Configuration {
 
   @Valid @NotNull private KafkaSettings kafka = new KafkaSettings();
 
-  /** Stable per-replica id; part of the reset producer's transactional.id. */
+  /** A fixed id for each copy of the view; part of its Clear sender's transaction name. */
   @NotEmpty private String instanceId = "1";
 
-  /** How often browsers receive batched changes. Batching keeps 500+ updates/s off the UI thread. */
+  /**
+   * How often (ms) browsers receive the collected changes. Collecting them keeps hundreds of
+   * updates a second from overwhelming the page.
+   */
   @Min(50) private long broadcastIntervalMs = 500;
 
   @Min(1) private long heartbeatSeconds = 15;
 
-  /** Above this many changed keys in one interval, send a full snapshot instead of a diff. */
+  /**
+   * If more keys than this changed in one interval, send the whole map instead of just the changes.
+   */
   @Min(1) private int maxDiffSize = 4000;
 
-  /** How far back the history scrubber goes. The history topic keeps one hour more. */
+  /** How far back (hours) the history slider goes. The history topic keeps one hour more. */
   @Min(1) private int historyRetentionHours = 24;
 
-  /** Where the embedded history database lives (rebuilt from Kafka at startup). */
+  /** Where the history database is kept. It is rebuilt from Kafka at every start. */
   @NotEmpty private String historyDir = "/tmp";
 
   @NotEmpty private String historyMemoryLimit = "256MB";
 
-  /** The ingest service, which runs scenarios. The UI talks to it through this view. */
+  /**
+   * The address of the ingest service, which runs scenarios. The browser reaches it through this
+   * view.
+   */
   @NotEmpty private String ingestUrl = "http://ingest:8080";
 
-  /** The aggregator's Kafka Streams application.id: its consumer lag is the "backlog" figure. */
+  /** The aggregator's name in Kafka. How far it is behind is shown as the "backlog". */
   @NotEmpty private String aggregatorGroupId = "avian-aggregator";
 
   @JsonProperty

@@ -12,13 +12,13 @@ const H = 64;
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" });
 const hm = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
-/** Tick spacing: the smallest "round" interval that gives at most ~8 labels across the span. */
+/** Time-label spacing: the smallest "round" interval giving at most about 8 labels. */
 const TICK_STEPS = [10e3, 15e3, 30e3, 60e3, 120e3, 300e3, 600e3, 900e3, 1800e3, 3600e3, 7200e3,
   10800e3, 21600e3];
 function ticks(from: number, to: number): number[] {
   const span = Math.max(1, to - from);
   const step = TICK_STEPS.find((s) => span / s <= 8) ?? TICK_STEPS[TICK_STEPS.length - 1];
-  // Align to local wall-clock boundaries (e.g. :00, :15) rather than to the window start.
+  // Line ticks up with the clock (for example :00, :15), not with the start of the window.
   const offset = new Date(from).getTimezoneOffset() * 60_000;
   const out: number[] = [];
   for (let t = Math.ceil((from - offset) / step) * step + offset; t <= to; t += step) out.push(t);
@@ -29,14 +29,14 @@ const tickLabel = (t: number, from: number, to: number) =>
 const fmt = new Intl.NumberFormat();
 
 interface Props {
-  /** null = live */
+  /** null means live */
   selectedAt: number | null;
   onSelect: (at: number | null) => void;
 }
 
 /**
- * History scrubber: sightings per step across the chosen range, with Clear markers. Click or drag to
- * see the map as it looked at that moment (arrival time); "Live" returns to the streaming map.
+ * The history slider: sightings per step across the chosen time range, with Clear markers. Click or
+ * drag to see the map as it looked at that moment; "Live" goes back to the live map.
  */
 export function Timeline({ selectedAt, onSelect }: Props) {
   const [rangeMs, setRangeMs] = useState(RANGES[1].ms);
@@ -45,7 +45,8 @@ export function Timeline({ selectedAt, onSelect }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const dragging = useRef(false);
 
-  // In live mode the window slides with now; when scrubbing it stays put so the cursor holds still.
+  // When live, the window moves along with the clock; when looking back it stays put, so the cursor
+  // holds still.
   const [anchorTo, setAnchorTo] = useState<number | null>(null);
   useEffect(() => {
     setAnchorTo(selectedAt === null ? null : (a) => a ?? Date.now());
@@ -59,7 +60,7 @@ export function Timeline({ selectedAt, onSelect }: Props) {
         const r = await fetch(`/api/history/timeline?from=${to - rangeMs}&to=${to}&points=250&fit=true`);
         if (r.ok && !stop) setData(await r.json());
       } catch {
-        /* next poll retries */
+        // the next check tries again
       }
     };
     load();

@@ -10,7 +10,10 @@ import io.dropwizard.core.setup.Environment;
 import io.dropwizard.lifecycle.Managed;
 import org.apache.kafka.streams.KafkaStreams;
 
-/** Aggregator service: a Kafka Streams app wrapped in Dropwizard for health, metrics and status. */
+/**
+ * The aggregator service: the program that does the counting. It runs the Kafka Streams counting
+ * engine inside Dropwizard, which adds a health check, metrics and a small status page.
+ */
 public class AggregatorApplication extends Application<AggregatorConfiguration> {
 
   public static void main(String[] args) throws Exception {
@@ -33,7 +36,8 @@ public class AggregatorApplication extends Application<AggregatorConfiguration> 
     StreamsService service = new StreamsService(cfg);
     env.lifecycle().manage(service);
     ResourceReporter reporter = new ResourceReporter(cfg.getKafka(), "aggregator", System.getenv("INSTANCE_ID"));
-    env.lifecycle().manage(new Managed() { // after the services above have created the topics
+    // start reporting only after the services above have created the topics
+    env.lifecycle().manage(new Managed() {
       @Override
       public void start() {
         reporter.start();

@@ -12,13 +12,15 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
- * The test oracle: what the map must show, computed straight from generated rows, without Kafka.
- * Coordinates are parsed from the same 5-decimal text that ingest parses.
+ * The test "answer key" (oracle): what the map must show, worked out directly from the simulated
+ * reports, without Kafka. Positions are read from the same 5-decimal text the ingest service reads,
+ * so both land in the same hexagons.
  */
 public final class ExpectedCounts {
   private final H3Cells cells;
-  private final Map<String, long[]> sightings = new TreeMap<>(); // key -> {sightings, birds}
-  private final Map<String, long[]> effort = new TreeMap<>();    // cell -> {checklists, minutes}
+  // "hexagon|species" to {sightings, birds}
+  private final Map<String, long[]> sightings = new TreeMap<>();
+  private final Map<String, long[]> effort = new TreeMap<>();    // hexagon to {checklists, minutes}
   private final ExpectedTracks tracks = new ExpectedTracks();
   private final Set<String> zones = new TreeSet<>();
   private long totalSightings;
@@ -49,8 +51,8 @@ public final class ExpectedCounts {
   }
 
   /**
-   * Adds another oracle's sightings for the listed species only (no effort): what a Clear that
-   * retained those species carries over.
+   * Adds another answer key's sightings, for the listed species only (no effort): what a Clear that
+   * kept those species carries over.
    */
   public void addSightingsOf(ExpectedCounts other, Set<String> species) {
     Map<String, long[]> copy;
@@ -72,11 +74,11 @@ public final class ExpectedCounts {
           totalBirds += v[1];
         }
       });
-      tracks.addKept(otherTracks, species); // zones are never kept
+      tracks.addKept(otherTracks, species); // zones are never kept by a Clear
     }
   }
 
-  /** A combined copy of several oracles. */
+  /** A combined copy of several answer keys. */
   public static ExpectedCounts sum(H3Cells cells, ExpectedCounts... parts) {
     ExpectedCounts out = new ExpectedCounts(cells);
     for (ExpectedCounts p : parts) {
@@ -134,7 +136,10 @@ public final class ExpectedCounts {
     return totalMinutes;
   }
 
-  /** JSON-ready document: totals, per (cell|species) counts, per-cell effort, tags and zones. */
+  /**
+   * The answer key as JSON: totals, sightings per hexagon and species, effort per hexagon, tagged
+   * birds and zones.
+   */
   public synchronized Map<String, Object> toDocument() {
     Map<String, Object> cellsJson = new LinkedHashMap<>();
     sightings.forEach((k, v) -> cellsJson.put(k, Map.of("sightings", v[0], "birds", v[1])));

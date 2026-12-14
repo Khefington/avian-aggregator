@@ -2,7 +2,10 @@ package io.avian.common.sim;
 
 import java.time.Instant;
 
-/** CSV lines for the inbox formats. One place, so the file writer and the docs can't drift. */
+/**
+ * Writes the CSV lines for the inbox files, in one place so the file writer and the documentation
+ * always agree.
+ */
 public final class ScenarioCsv {
   public static final String SIGHTINGS_HEADER =
       "sighting_id,species,latitude,longitude,observed_at,count,observer_id,checklist_id\n";

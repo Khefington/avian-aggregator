@@ -3,8 +3,8 @@ package io.avian.ingest.scenario;
 import io.avian.common.metrics.TokenBucket;
 
 /**
- * One run's identity, clock and rate limits. The buckets and elapsed time use the monotonic clock
- * throughout, so a wall-clock step back can't stall or burst the run (see {@link TokenBucket}).
+ * One run's id, clock and speed limits. Timing uses a clock that only moves forward, so a change of
+ * the computer's clock can't stall the run or make it send a flood (see TokenBucket).
  */
 final class ScenarioRun {
   private final String runId;
@@ -22,10 +22,11 @@ final class ScenarioRun {
     this.generator = new ScenarioGenerator(settings.seed(), settings.tags(), legMs);
     this.fixBucket = settings.fixesPerSecond() == 0 ? null
         : new TokenBucket(settings.fixesPerSecond(), settings.fixesPerSecond());
-    // A full second of burst: smooths scheduler jitter, and FILES mode ticks once per second.
+    // Allow up to one second's worth at once: smooths out timing hiccups, and FILES mode steps once
+    // a second.
     this.bucket = new TokenBucket(settings.rate(), settings.rate());
     this.startedNanos = System.nanoTime();
-    this.startedAtMs = System.currentTimeMillis(); // for display only
+    this.startedAtMs = System.currentTimeMillis(); // only for display
     this.runId = Long.toString(startedAtMs, 36);
   }
 

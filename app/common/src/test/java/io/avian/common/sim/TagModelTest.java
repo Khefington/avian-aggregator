@@ -9,6 +9,10 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Tests the simulated tagged birds: legs span a whole flyway, follow on from each other, and last
+ * as configured.
+ */
 class TagModelTest {
   private static final long T0 = 1_800_000_000_000L;
 
@@ -30,7 +34,7 @@ class TagModelTest {
       assertThat(p.startMs()).isEqualTo(T0);
       assertThat(p.endMs()).isEqualTo(T0 + 300_000);
       double latSpan = Math.abs(p.path().get(0)[1] - p.path().get(p.path().size() - 1)[1]);
-      assertThat(latSpan).as(p.tagId()).isGreaterThan(20); // a whole flyway, ~2,500 km or more
+      assertThat(latSpan).as(p.tagId()).isGreaterThan(20); // a whole flyway: about 2,500 km or more
     }
     assertThat(new TagModel(1, 24, 300_000L).advance(T0 + 400_000)).hasSize(24);
   }
@@ -44,7 +48,8 @@ class TagModelTest {
     }
     assertThat(legs).hasSize(6);
     for (List<RoutePlan> tag : legs.values()) {
-      assertThat(tag.size()).isGreaterThanOrEqualTo(5); // 300 s of legs under a minute each
+      // 300 seconds of legs shorter than a minute each
+      assertThat(tag.size()).isGreaterThanOrEqualTo(5);
       for (int i = 0; i < tag.size(); i++) {
         RoutePlan p = tag.get(i);
         assertThat(p.endMs() - p.startMs()).isBetween(20_000L, 59_999L);

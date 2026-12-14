@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-/** Predicted routes: a track can start from its route, and a new leg starts a new line. */
+/** Tests planned routes: a track can begin with its route, and a new leg starts a new line. */
 class RoutesTest extends TopologyTestBase {
 
   @Test
@@ -49,7 +49,8 @@ class RoutesTest extends TopologyTestBase {
     route("T1", "Mallard", 1000, 30_000, 0);
     fix("T1", "Mallard", 31, 2000, 0);
     fix("T1", "Mallard", 32, 3000, 0);
-    route("T1", "Mallard", 1000, 30_000, 0); // e.g. republished after a Clear that kept Mallard
+    // for example, sent again after a Clear that kept Mallard
+    route("T1", "Mallard", 1000, 30_000, 0);
     assertThat(materialize(tracksAgg).get("T1").track().points()).hasSize(2);
   }
 
@@ -58,7 +59,7 @@ class RoutesTest extends TopologyTestBase {
     route("T1", "Mallard", 1000, 30_000, 0);
     route("T2", "Bald Eagle", 1000, 30_000, 0);
     reset(111, "Mallard");
-    route("T3", "Bald Eagle", 1000, 30_000, 0); // stamped before the Clear, arrives after
+    route("T3", "Bald Eagle", 1000, 30_000, 0); // sent before the Clear, arrives after it
     route("T4", "Bald Eagle", 40_000, 70_000, 111);
     var view = materialize(tracksAgg);
     assertThat(view).containsOnlyKeys("T1", "T4");

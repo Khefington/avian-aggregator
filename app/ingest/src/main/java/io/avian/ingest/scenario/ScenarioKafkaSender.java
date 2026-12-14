@@ -27,8 +27,9 @@ import org.apache.kafka.common.serialization.Serializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 
 /**
- * Batches straight into the raw topics, one transaction per batch, stamped with a reset generation:
- * everything in KAFKA mode, and the routes and zones in FILES mode. The producer is created on first use and dropped after a failed transaction.
+ * Sends batches straight into the raw topics, one transaction per batch, stamped with a round:
+ * everything in KAFKA mode, and only the routes and zones in FILES mode. The Kafka connection is
+ * made on first use and replaced after a failed transaction.
  */
 final class ScenarioKafkaSender {
   private final IngestConfiguration cfg;
@@ -48,7 +49,7 @@ final class ScenarioKafkaSender {
     }
   }
 
-  /** Sends the batch in one transaction, stamped with {@code gen}. */
+  /** Sends the batch in one transaction, stamped with round gen. */
   void send(ScenarioBatch b, long gen) {
     producer.beginTransaction();
     try {
@@ -61,8 +62,8 @@ final class ScenarioKafkaSender {
   }
 
   /**
-   * Pushes the batch into the log inside a transaction, publishes the reset, then commits: the
-   * records sit before the reset marker in every partition but become visible only after it.
+   * Sends the batch inside a transaction, sends the Clear, then commits: the reports sit before the
+   * Clear marker in every lane but only become visible after it.
    */
   ResetMarker sendAcrossReset(ScenarioBatch b, long gen, Supplier<ResetMarker> reset) {
     producer.beginTransaction();
@@ -126,7 +127,7 @@ final class ScenarioKafkaSender {
     try {
       producer.abortTransaction();
     } catch (KafkaException ignored) {
-      // fenced or broken: the next start creates a new producer
+      // shut out or broken: the next start makes a new connection
     }
     producer.close(Duration.ZERO);
     producer = null;

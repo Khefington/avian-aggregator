@@ -1,4 +1,7 @@
-/** View choices remembered per browser. Storage can be missing or full; then nothing is kept. */
+/**
+ * Reads a choice this browser remembers. If the browser's storage is missing or full, nothing is
+ * remembered.
+ */
 export function loadPref<T>(key: string, fallback: T): T {
   try {
     const v = localStorage.getItem(key);
@@ -7,6 +10,7 @@ export function loadPref<T>(key: string, fallback: T): T {
     return fallback;
   }
 }
+/** Remembers a choice in this browser. */
 export function savePref(key: string, v: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(v));

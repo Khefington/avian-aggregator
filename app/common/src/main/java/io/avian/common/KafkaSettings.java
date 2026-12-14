@@ -8,37 +8,42 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
 
-/** Kafka connection and topic-layout settings, bound from each service's YAML config. */
+/**
+ * How to reach Kafka and how its topics are laid out. Every service reads these from its YAML
+ * config file.
+ */
 public class KafkaSettings {
 
   @NotEmpty private String bootstrapServers = "localhost:9092";
 
-  /** Partition count for the raw and aggregate topics. This is the ceiling on aggregator replicas. */
+  /** Lanes per raw and aggregate topic. No more aggregator copies than this can share the work. */
   @Min(1) private int partitions = 12;
 
   @Min(1) private short replicationFactor = 3;
 
   @Min(1) private int minInsyncReplicas = 2;
 
-  /** How long a service waits for the cluster at startup before giving up (Swarm restarts it). */
+  /** How long (s) a service waits for Kafka at startup before giving up; Swarm then restarts it. */
   private long startupTimeoutSeconds = 300;
 
-  /** Extra client properties merged last, for tuning without a rebuild. */
+  /** Extra Kafka client settings, applied last, so they can be tuned without rebuilding. */
   private Map<String, String> clientOverrides = new HashMap<>();
 
-  /** How long raw input (sightings, effort, fixes) is kept in Kafka. */
+  /** How long (hours) Kafka keeps the raw reports: sightings, effort, GPS fixes. */
   @Min(1) private long rawRetentionHours = 168;
 
   /**
-   * Network caps as Kafka client quotas, applied as the default for every client id: bytes per
-   * second per client, enforced by each broker (so a client talking to 3 brokers can move up to 3x).
-   * 0 = unlimited (the quota is removed).
+   * Optional network speed limits, in bytes per second per program, enforced by each broker. A
+   * program talking to 3 brokers can therefore move up to 3 times this. 0 means no limit.
    */
   @Min(0) private long quotaProducerBytesPerSec;
 
   @Min(0) private long quotaConsumerBytesPerSec;
 
-  /** Confluent Schema Registry base URL; empty = don't register schemas. */
+  /**
+   * Address of the Schema Registry, which stores each topic's message format. Empty means don't
+   * register.
+   */
   private String schemaRegistryUrl = "";
 
   @JsonProperty
@@ -145,14 +150,14 @@ public class KafkaSettings {
     return Duration.ofSeconds(startupTimeoutSeconds);
   }
 
-  /** Base client properties: bootstrap servers plus any overrides. */
+  /** The basic Kafka client settings: where the brokers are, plus any overrides. */
   public Properties baseProperties() {
     Properties props = new Properties();
     props.put("bootstrap.servers", bootstrapServers);
     return props;
   }
 
-  /** Applies overrides last so operators can tune anything set in code. */
+  /** Adds the overrides last, so an operator can change any setting made in code. */
   public Properties withOverrides(Properties props) {
     props.putAll(clientOverrides);
     return props;

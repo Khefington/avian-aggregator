@@ -1,16 +1,13 @@
 package io.avian.common.model;
 
 /**
- * Builds the key used for partitioning and for the aggregate.
- *
- * Kafka hashes the key to choose a partition. Putting the H3 cell first spreads one
- * popular species across all partitions, while every record that
- * contributes to the same heat-map number still lands on the same partition, so exactly one
- * aggregator instance owns that number.
+ * Builds the keys for sighting totals. Kafka picks a lane from the key. Putting the hexagon first
+ * spreads a popular species across all lanes, while every report that adds to the same total on the
+ * map still goes down the same lane, so exactly one aggregator owns each total.
  */
 public final class AggKey {
   public static final String SEPARATOR = "|";
-  /** Prefix for reset notices written to the aggregate topic. Never a valid H3 address. */
+  /** Start of the key used for "Clear finished" messages. It can never be a real hexagon. */
   public static final String RESET_PREFIX = "__reset__";
 
   private AggKey() {}

@@ -1,25 +1,28 @@
-/** Mirrors io.avian.common.model.CellCount */
+/** The totals for one species in one hexagon (same as CellCount on the server). */
 export interface CellCount {
   cell: string;
   species: string;
   sightings: number;
   birds: number;
   lastObservedAtMs: number;
-  /** Set only for species a Clear retained: counted since that Clear (effort restarts at a Clear). */
+  /**
+   * Only set for a species a Clear kept: counted since that Clear (effort starts again at a Clear).
+   */
   sightingsSinceClear?: number;
   birdsSinceClear?: number;
 }
 
-/** Birds to divide by observer hours: only those counted since the last Clear. */
+/** The birds to divide by hours of looking: only those counted since the last Clear. */
 export const birdsForEffort = (c: CellCount) => c.birdsSinceClear ?? c.birds;
 
-/** Mirrors io.avian.common.model.EffortCount: observer effort per H3 cell. */
+/** Birding effort in one hexagon (same as EffortCount on the server). */
 export interface EffortCount {
   cell: string;
   checklists: number;
   minutes: number;
 }
 
+/** Totals across the whole map. */
 export interface Totals {
   sightings: number;
   birds: number;
@@ -28,15 +31,17 @@ export interface Totals {
   minutes: number;
 }
 
+/** How far the latest Clear has got: how many lanes have applied it. */
 export interface ResetStatus {
   resetId: number;
   partitionsReset: number;
   partitionCount: number;
   complete: boolean;
-  /** Species the current Clear kept; empty when it cleared everything. */
+  /** The species the current Clear kept; empty when it cleared everything. */
   retainSpecies?: string[];
 }
 
+/** The whole live map, sent first on the stream and after a Clear. */
 export interface Snapshot {
   type: "snapshot";
   seq: number;
@@ -50,29 +55,29 @@ export interface Snapshot {
   zones?: ZoneRecord[];
 }
 
-/** Mirrors io.avian.common.model.RoutePlan: where a tagged bird is expected to fly on one leg. */
+/** A tagged bird's planned route for one leg (same as RoutePlan on the server). */
 export interface RoutePlan {
   tagId: string;
   species: string;
   startMs: number;
   endMs: number;
-  /** [lon, lat] at evenly spaced moments from start to end. */
+  /** [longitude, latitude] at evenly spaced moments from start to end. */
   path: [number, number][];
 }
 
-/** Mirrors io.avian.common.model.Track: one tagged bird's path on its current leg. */
+/** One tagged bird's track on its current leg (same as Track on the server). */
 export interface Track {
   tagId: string;
   species: string;
-  /** Every fix counted for this tag (exactly once). */
+  /** Every fix counted for this bird (each exactly once). */
   fixes: number;
-  /** [lon, lat, fixedAtMs], oldest first, at most 120 (older ones thinned out). */
+  /** [longitude, latitude, time], oldest first, at most 120 (older ones thinned out). */
   points: [number, number, number][];
-  /** The current leg's predicted route, if the bird has one. */
+  /** The current leg's planned route, if the bird has one. */
   plan?: RoutePlan;
 }
 
-/** Mirrors io.avian.common.model.Zone: a polygon (ring) or a circle (lon, lat, radiusKm). */
+/** A zone (same as Zone on the server): an outline (ring), or a circle (lon, lat, radiusKm). */
 export interface ZoneRecord {
   zoneId: string;
   kind: "flyway" | "hpai" | "sanctuary";
@@ -84,6 +89,7 @@ export interface ZoneRecord {
   createdAtMs: number;
 }
 
+/** What changed since the last update, as full values. */
 export interface Diff {
   type: "diff";
   seq: number;
@@ -100,6 +106,7 @@ export interface Diff {
   zoneDeletes?: string[];
 }
 
+/** The map at a moment in the past. */
 export interface HistoricalMap {
   atMs: number;
   generation: number;
@@ -111,6 +118,7 @@ export interface HistoricalMap {
   effort: EffortCount[];
 }
 
+/** Activity over time, with Clear markers, for the history slider. */
 export interface Timeline {
   fromMs: number;
   toMs: number;
@@ -119,10 +127,11 @@ export interface Timeline {
   points: { t: number; sightings: number; birds: number }[];
   resets: { resetId: number; atMs: number }[];
   caughtUp: boolean;
-  /** The start that was asked for; fromMs is later when the axis was fitted to the activity. */
+  /** The start that was asked for; fromMs is later when the timeline was fitted to the activity. */
   requestedFromMs: number;
 }
 
+/** The scenario player's state. */
 export interface ScenarioStatus {
   running: boolean;
   runId?: string;
@@ -135,10 +144,10 @@ export interface ScenarioStatus {
   sentBirds: number;
   sentChecklists: number;
   sentMinutes: number;
-  /** Sightings sent per second, averaged over 5 s (same window as Pipeline.processedPerSecond). */
+  /** Sightings sent per second, averaged over 5 seconds (the same way as processedPerSecond). */
   sentPerSecond: number;
   filesWritten: number;
-  /** Sighting files still waiting in the inbox: FILES mode's part of the backlog. */
+  /** Sighting files still waiting in the inbox: the FILES-mode part of the backlog. */
   inboxWaitingFiles?: number;
   lastError?: string;
   stoppedReason?: string;
@@ -146,7 +155,7 @@ export interface ScenarioStatus {
   autoReset?: {
     atSeconds: number;
     retainSpecies: string[];
-    /** Set once the scenario has Cleared the map. */
+    /** Set once the scenario has cleared the map. */
     resetId?: number;
     stragglersSent: number;
     filesBeforeReset: number;
@@ -155,18 +164,19 @@ export interface ScenarioStatus {
   };
 }
 
-/** Server-side "are we keeping up?" numbers, pushed once a second on the live stream. */
+/** The server's "are we keeping up?" numbers, sent once a second on the live stream. */
 export interface Pipeline {
-  /** Sightings counted per second on this replica, averaged over 5 s. */
+  /** Sightings counted per second by this view, averaged over 5 seconds. */
   processedPerSecond: number;
-  /** Sighting records in Kafka the aggregator hasn't processed yet (its consumer lag); null if unknown. */
+  /** Sightings in Kafka that the aggregator hasn't counted yet; null if unknown. */
   backlog: number | null;
   sampledAtMs: number;
 }
 
+/** What the map colors by: sightings, birds, or birds per hour of looking. */
 export type Metric = "sightings" | "birds" | "perHour";
 
 export const keyOf = (c: Pick<CellCount, "cell" | "species">) => `${c.cell}|${c.species}`;
 
-/** Below this much observer time in a hexagon, "birds per hour" is too noisy to show. */
+/** With less looking than this in a hexagon, "birds per hour" is too unreliable to show. */
 export const MIN_EFFORT_MINUTES = 30;

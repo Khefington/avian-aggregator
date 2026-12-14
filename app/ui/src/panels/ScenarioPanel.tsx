@@ -13,7 +13,7 @@ const DURATIONS = [
 
 interface Props {
   scenario: ScenarioState;
-  /** Server-side processed rate and Kafka backlog (same numbers as the header). */
+  /** The server's counting rate and Kafka backlog (the same numbers as the top bar). */
   pipeline: Pipeline | null;
 }
 
@@ -44,7 +44,7 @@ export function ScenarioPanel({ scenario, pipeline }: Props) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         mode, rate, durationSeconds: duration || null,
-        // Auto-Clear halfway through (needs a fixed duration).
+        // Clear automatically halfway through (needs a fixed length of run).
         ...(autoClear && duration ? { autoResetAtSeconds: Math.floor(duration / 2), retainSpecies: keep } : {}),
       }),
     });

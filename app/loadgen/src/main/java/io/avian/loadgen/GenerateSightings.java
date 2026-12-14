@@ -22,17 +22,15 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Writes seeded checklist + sighting CSV files into the inbox, and the exact counts the app must end
- * up with (the test oracle).
+ * A command-line tool that writes simulated checklist and sighting CSV files into the inbox, plus
+ * the exact totals the app must end up with (the answer key). The same seed always gives the same
+ * files. For example:
  *
- * <pre>
- * java -jar avian-loadgen.jar --count 30000 --seed 42 --inbox /data/inbox \
- *     --expected /data/inbox/_expected/seed42.json
- * </pre>
+ *     java -jar avian-loadgen.jar --count 30000 --seed 42 --inbox /data/inbox \
+ *         --expected /data/inbox/_expected/seed42.json
  *
- * Produces {@code <inbox>/checklists/<name>.csv} (observer effort) and
- * {@code <inbox>/sightings/<name>.csv} (exactly {@code --count} valid sightings, plus
- * {@code --invalid} deliberately broken rows that must be rejected).
+ * It writes checklists/NAME.csv (effort) and sightings/NAME.csv (exactly --count valid
+ * sightings, plus --invalid deliberately broken rows that must be rejected).
  */
 public final class GenerateSightings {
 
@@ -73,7 +71,7 @@ public final class GenerateSightings {
         expected.fixes(), inbox, expectedPath);
   }
 
-  /** GPS fixes from simulated tagged birds, plus one invalid row that must be rejected. */
+  /** GPS fixes from simulated tagged birds, plus one bad row that must be rejected. */
   static void writeTelemetry(int fixes, int tags, long seed, Path inbox, String name,
       ExpectedCounts expected) throws IOException {
     if (fixes <= 0) {
@@ -82,7 +80,7 @@ public final class GenerateSightings {
     Path dir = inbox.resolve("telemetry");
     Files.createDirectories(dir);
     TagModel tagModel = new TagModel(seed, tags);
-    long t = System.currentTimeMillis() - fixes * 1000L; // one fix per second of simulated past
+    long t = System.currentTimeMillis() - fixes * 1000L; // one fix per second, ending now
     Path tmp = dir.resolve(name + ".csv.tmp");
     try (BufferedWriter w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
       w.write(ScenarioCsv.TELEMETRY_HEADER);
@@ -129,7 +127,7 @@ public final class GenerateSightings {
         }
       }
       for (int i = 0; i < invalid; i++) {
-        // Invalid rows must be rejected and never counted.
+        // Bad rows must be rejected and never counted.
         s.write(switch (i % 5) {
           case 0 -> "bad-" + i + ",,40.0,-100.0,,1,,\n";
           case 1 -> "bad-" + i + ",Mallard,not-a-number,-100.0,,1,,\n";
@@ -139,8 +137,8 @@ public final class GenerateSightings {
         });
       }
     }
-    // Checklists first, then sightings; each rename is atomic, so the ingester never sees a
-    // half-written file.
+    // Checklists first, then sightings. Each file is renamed into place in one step, so the ingest
+    // service never sees half a file.
     if (effort) {
       Files.move(cTmp, checklistsDir.resolve(name + ".csv"), StandardCopyOption.ATOMIC_MOVE);
     }

@@ -10,7 +10,10 @@ import java.util.List;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.serialization.Serializer;
 
-/** GPS telemetry CSV to {@code avian.tracks.raw}, keyed by tag id (one bird stays in order). */
+/**
+ * Reads GPS telemetry CSV files and sends each row to avian.tracks.raw, keyed by tag id so each
+ * bird's fixes stay in order.
+ */
 public final class TelemetryCsvHandler implements SourceHandler {
   private final Serializer<RawEvent> serializer = JsonSerde.of(RawEvent.class).serializer();
 

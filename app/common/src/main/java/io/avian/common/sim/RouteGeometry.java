@@ -1,14 +1,17 @@
 package io.avian.common.sim;
 
-/** Points along a flyway's center line, optionally shifted sideways. Coordinates are {lat, lon}. */
+/**
+ * Finds points along a flyway's center line, optionally moved to one side. Positions are {latitude,
+ * longitude}.
+ */
 final class RouteGeometry {
 
   private RouteGeometry() {}
 
   /**
-   * Point at fraction f (0 = north end, 1 = south end) of the polyline, shifted offsetKm sideways
-   * (positive = east of a southbound line). The sideways direction comes from a short window
-   * around the point, not the current segment, so the offset turns smoothly through corners.
+   * The point a fraction f along the line (0 = north end, 1 = south end), moved offsetKm to the
+   * side (positive = east when heading south). "Sideways" is judged over a short stretch around the
+   * point rather than one segment, so the shifted line bends smoothly at corners.
    */
   static double[] along(double[][] pts, double f, double offsetKm) {
     double[] c = center(pts, f);
@@ -27,7 +30,7 @@ final class RouteGeometry {
     return new double[] {lat, lon};
   }
 
-  /** Point at fraction f of the polyline's length (in degrees), on the center line. */
+  /** The point a fraction f along the line, on the line itself. */
   static double[] center(double[][] pts, double f) {
     double[] seg = new double[pts.length - 1];
     double total = 0;

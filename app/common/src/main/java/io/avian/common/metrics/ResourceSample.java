@@ -1,21 +1,21 @@
 package io.avian.common.metrics;
 
 /**
- * One service instance's CPU and memory, and its machine's totals, as published on
- * {@code avian.metrics} every couple of seconds.
+ * One copy of a service's CPU and memory use, plus its machine's totals, as sent to avian.metrics
+ * every 2 seconds.
  *
- * @param service the kind of service: ingest, aggregator, view
- * @param instance which replica
- * @param node the machine it runs on (the Swarm node's hostname)
- * @param cpuCores cores this container used over the last interval (2.0 = two cores busy)
- * @param cpuLimitCores the container's CPU limit, or null if it has none
- * @param memoryBytes memory the container uses (cgroup {@code memory.current}), or the process's
- *     resident memory outside a container
- * @param memoryLimitBytes the container's memory limit, or null if it has none
- * @param nodeCpuBusyCores cores busy on the whole machine over the last interval (Kafka included)
- * @param nodeCores the machine's cores
+ * @param service the kind of service: ingest, aggregator or view
+ * @param instance which copy of the service
+ * @param node the machine it runs on (its name in Swarm)
+ * @param cpuCores cores this copy used over the last interval (2.0 means two cores fully busy)
+ * @param cpuLimitCores the copy's CPU limit, or null if it has none
+ * @param memoryBytes memory this copy uses (the container's, or the process's outside a container)
+ * @param memoryLimitBytes the copy's memory limit, or null if it has none
+ * @param nodeCpuBusyCores cores busy on the whole machine over the last interval, Kafka included
+ * @param nodeCores the machine's number of cores
  * @param nodeMemoryUsedBytes memory in use on the machine (total minus available)
- * @param nodeMemoryTotalBytes the machine's memory
+ * @param nodeMemoryTotalBytes the machine's total memory
+ * @param atMs when the sample was taken (ms since 1970)
  */
 public record ResourceSample(String service, String instance, String node, double cpuCores,
     Double cpuLimitCores, long memoryBytes, Long memoryLimitBytes, double nodeCpuBusyCores,

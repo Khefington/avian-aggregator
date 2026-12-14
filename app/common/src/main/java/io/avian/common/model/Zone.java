@@ -4,15 +4,16 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
 /**
- * A map zone published by the scenario player: a flyway, a nesting sanctuary or an avian-flu
- * control zone. Zones are data like sightings: stamped with a generation, counted exactly once,
- * and removed by every Clear. They have no species, so a Clear that keeps species still removes them.
+ * A zone on the map, published by the scenario player: a flyway, a nesting sanctuary, or an avian-
+ * flu control zone. Zones are data like sightings: stamped with a round, counted exactly once and
+ * removed by every Clear. They have no species, so even a Clear that keeps species removes them.
  *
- * @param kind {@link #FLYWAY}, {@link #SANCTUARY} or {@link #HPAI}
- * @param ring a polygon's outline, {@code [lon, lat]} (flyways, sanctuaries); null for a circle
- * @param lon a circle's center longitude (control zones); null for a polygon
- * @param lat a circle's center latitude; null for a polygon
- * @param radiusKm a circle's radius; null for a polygon
+ * @param kind FLYWAY, SANCTUARY or HPAI (avian-flu control zone)
+ * @param ring the outline of a flyway or sanctuary as [longitude, latitude] points; null for a
+ *   circle
+ * @param lon a control zone's center longitude; null for an outline
+ * @param lat a control zone's center latitude; null for an outline
+ * @param radiusKm a control zone's radius in km; null for an outline
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record Zone(String zoneId, String kind, String name, List<double[]> ring, Double lon,

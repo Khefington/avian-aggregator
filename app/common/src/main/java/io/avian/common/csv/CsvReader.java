@@ -12,15 +12,16 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 
 /**
- * Minimal RFC 4180 reader: header row, comma separator, double-quote quoting with {@code ""}
- * escapes. Quoted fields may not span lines (sighting rows never need that). Blank lines are
- * skipped but still counted, so line numbers in reject reports match what an editor shows.
+ * A small CSV file reader: the first row names the columns, values are separated by commas, and a
+ * value may be wrapped in double quotes (with "" for a quote inside it). A quoted value can't span
+ * several lines. Blank lines are skipped but still counted, so the line numbers in reject reports
+ * match what a text editor shows.
  */
 public final class CsvReader implements Closeable {
 
   private final BufferedReader reader;
   private final List<String> header;
-  private long fileLine = 1; // header was line 1
+  private long fileLine = 1; // the column names were line 1
   private long dataIndex = 0;
   private CsvRow next;
 
@@ -31,7 +32,8 @@ public final class CsvReader implements Closeable {
       throw new IOException("File is empty: expected a header row");
     }
     if (headerLine.startsWith("﻿")) {
-      headerLine = headerLine.substring(1); // strip UTF-8 BOM written by spreadsheet exports
+      // remove the invisible marker some spreadsheet programs put at the start of a file
+      headerLine = headerLine.substring(1);
     }
     List<String> names = new ArrayList<>();
     for (String h : split(headerLine)) {
@@ -60,7 +62,7 @@ public final class CsvReader implements Closeable {
     return r;
   }
 
-  /** Skips {@code n} data rows; used to resume a partially committed file. */
+  /** Skips n rows. Used to carry on with a file that was partly read before a restart. */
   public void skip(long n) {
     for (long i = 0; i < n && hasNext(); i++) {
       next();

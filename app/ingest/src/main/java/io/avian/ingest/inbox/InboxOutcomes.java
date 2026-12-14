@@ -11,7 +11,9 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Where a claimed file ends up: processed/, failed/ or discarded/, plus its rejects report. */
+/**
+ * Where a taken file ends up: processed/, failed/ or discarded/, plus its report of rejected lines.
+ */
 final class InboxOutcomes {
   private static final Logger LOG = LoggerFactory.getLogger(FileIngester.class);
 
@@ -38,7 +40,9 @@ final class InboxOutcomes {
     LOG.warn("Failed {}/{}: {}", s.name(), original, reason);
   }
 
-  /** Moves a file to discarded/ with a reason; 0 if another replica took it first, else 1. */
+  /**
+   * Moves a file to discarded/ with a reason. Returns 0 if another copy took it first, otherwise 1.
+   */
   int discard(InboxSource s, Path file, String original, String reason) throws IOException {
     try {
       Path moved = InboxFiles.moveUnique(file, s.discarded(), original);
@@ -46,7 +50,7 @@ final class InboxOutcomes {
       LOG.info("Discarded {}/{}: {}", s.name(), original, reason);
       return 1;
     } catch (NoSuchFileException e) {
-      return 0; // claimed by another replica in the meantime
+      return 0; // another copy took it in the meantime
     }
   }
 

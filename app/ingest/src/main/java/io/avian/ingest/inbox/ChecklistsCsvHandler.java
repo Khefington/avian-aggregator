@@ -11,7 +11,7 @@ import java.util.List;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.serialization.Serializer;
 
-/** Checklist CSV to {@code avian.effort.raw}, keyed by H3 cell. */
+/** Reads checklist CSV files and sends each row to avian.effort.raw, keyed by hexagon. */
 public final class ChecklistsCsvHandler implements SourceHandler {
 
   private final H3Cells cells;

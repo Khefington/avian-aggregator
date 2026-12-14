@@ -18,8 +18,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The ingester's transactional producer. Its {@code transactional.id} is stable per instance, so a
- * restarted replica fences its previous incarnation and aborts whatever that left open.
+ * Sends this service's reports to Kafka in transactions. Its transaction name is fixed per copy, so
+ * a restarted copy shuts out its previous run and cancels whatever that left half done.
  */
 final class IngestProducer {
   private static final Logger LOG = LoggerFactory.getLogger(FileIngester.class);
@@ -29,7 +29,8 @@ final class IngestProducer {
 
   IngestProducer(IngestConfiguration cfg) {
     producer = new KafkaProducer<>(props(cfg));
-    // Aborts anything a previous incarnation with the same transactional.id left open, and fences it.
+    // Cancel anything a previous run with the same transaction name left half done, and shut that
+    // run out.
     producer.initTransactions();
   }
 
@@ -41,7 +42,7 @@ final class IngestProducer {
     producer.send(record);
   }
 
-  /** Adds the ledger entry to the open transaction: it commits together with the data. */
+  /** Adds the ledger note to the open transaction, so it is saved together with the reports. */
   void sendLedger(LedgerEntry entry) {
     producer.send(new ProducerRecord<>(Topics.INGEST_LEDGER, entry.claimId(),
         ledgerSer.serialize(Topics.INGEST_LEDGER, entry)));

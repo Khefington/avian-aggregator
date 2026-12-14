@@ -21,7 +21,10 @@ import io.dropwizard.core.setup.Environment;
 import io.dropwizard.lifecycle.Managed;
 import org.glassfish.jersey.media.sse.SseFeature;
 
-/** View service: shared state for every browser, the reset endpoint, and the bundled React UI. */
+/**
+ * The view service: serves the web page, keeps the shared map that every browser sees, and handles
+ * the Clear button.
+ */
 public class ViewApplication extends Application<ViewConfiguration> {
 
   public static void main(String[] args) throws Exception {
@@ -37,7 +40,7 @@ public class ViewApplication extends Application<ViewConfiguration> {
   public void initialize(Bootstrap<ViewConfiguration> bootstrap) {
     bootstrap.setConfigurationSourceProvider(new SubstitutingSourceProvider(
         bootstrap.getConfigurationSourceProvider(), new EnvironmentVariableSubstitutor(false)));
-    // The React build comes from the avian-ui module's jar (classpath /ui).
+    // The web page's built files come packaged inside the avian-ui module (in its /ui folder).
     bootstrap.addBundle(new AssetsBundle("/ui", "/", "index.html", "ui"));
   }
 
@@ -48,7 +51,8 @@ public class ViewApplication extends Application<ViewConfiguration> {
     LiveUpdates live = new LiveUpdates(cfg, view);
     HistoryStore history = new HistoryStore(cfg);
     PipelineMeter meter = new PipelineMeter(cfg, view, live::publishPipeline);
-    // Start order matters: the view creates topics before the reset producer and history need them.
+    // Start order matters: the view creates the topics before the Clear sender and the history need
+    // them.
     env.lifecycle().manage(view);
     env.lifecycle().manage(resets);
     env.lifecycle().manage(live);
@@ -57,7 +61,8 @@ public class ViewApplication extends Application<ViewConfiguration> {
     ResourceView resourceView = new ResourceView(cfg, live::publishResources);
     env.lifecycle().manage(resourceView);
     ResourceReporter reporter = new ResourceReporter(cfg.getKafka(), "view", cfg.getInstanceId());
-    env.lifecycle().manage(new Managed() { // after the services above have created the topics
+    // start reporting only after the services above have created the topics
+    env.lifecycle().manage(new Managed() {
       @Override
       public void start() {
         reporter.start();

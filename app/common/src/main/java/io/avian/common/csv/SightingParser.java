@@ -13,9 +13,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Turns a CSV row into a Sighting or a rejection reason.
- *
- * Required columns: species, latitude, longitude
+ * Reads one row of a sightings CSV file and turns it into a sighting, or explains why the row was
+ * rejected. Required columns: species, latitude, longitude.
  */
 public final class SightingParser {
 
@@ -29,7 +28,7 @@ public final class SightingParser {
     this.defaultObservedAtMs = defaultObservedAtMs;
   }
 
-  /** Throws if the header is missing a required column: the whole file is unusable. */
+  /** Stops if the file lacks a required column, because then no row in it can be used. */
   public static void validateHeader(List<String> header) {
     List<String> missing = REQUIRED.stream().filter(c -> !header.contains(c)).toList();
     if (!missing.isEmpty()) {
@@ -39,8 +38,8 @@ public final class SightingParser {
   }
 
   /**
-   * @param fallbackIdSeed used to derive a stable sighting id when the file has none, so a
-   *     re-ingested line gets the same id
+   * @param fallbackIdSeed used to make up a sighting id when the file has none; the same line
+   *   always gets the same id, so reading a file twice can't count it twice
    */
   public SightingParseResult parse(Map<String, String> row, String fallbackIdSeed) {
     if (row.containsKey("__field_count_mismatch__")) {
@@ -103,7 +102,10 @@ public final class SightingParser {
         observer.isEmpty() ? null : observer, cell));
   }
 
-  /** "  american   ROBIN " becomes "American Robin"; "red-tailed hawk" becomes "Red-tailed Hawk". */
+  /**
+   * Tidies a species name: "  american   ROBIN " becomes "American Robin", "red-tailed hawk"
+   * becomes "Red-tailed Hawk".
+   */
   public static String normalizeSpecies(String raw) {
     String collapsed = raw.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     if (collapsed.isEmpty()) {

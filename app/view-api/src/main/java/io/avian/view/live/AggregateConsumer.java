@@ -21,9 +21,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Replays every partition of the four compacted aggregate topics into an {@link AggregateView}.
- * No consumer group: partitions are assigned manually and offsets never committed, so every replica
- * (and every restart) reads from the beginning and converges on the same state.
+ * Reads every lane of the four aggregate topics, from the beginning, into an AggregateView. It
+ * doesn't join a team or save its place, so every copy of the view (and every restart) reads
+ * everything and ends up with exactly the same map.
  */
 final class AggregateConsumer {
   private static final Logger LOG = LoggerFactory.getLogger(AggregateView.class);
@@ -40,8 +40,8 @@ final class AggregateConsumer {
     this.view = view;
     Properties p = kafka.baseProperties();
     p.put(ConsumerConfig.CLIENT_ID_CONFIG, "avian-view-" + instanceId);
-    // Only see what the aggregator committed. Without this, a crashed aggregator's aborted output
-    // would show up as phantom counts.
+    // Only read finished transactions. Otherwise totals from a crashed aggregator's cancelled work
+    // would appear on the map.
     p.put(ConsumerConfig.ISOLATION_LEVEL_CONFIG, "read_committed");
     p.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false");
     p.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, "5000");
@@ -104,7 +104,7 @@ final class AggregateConsumer {
         }
       }
     } catch (WakeupException e) {
-      // shutting down
+      // the program is shutting down
     } catch (RuntimeException e) {
       LOG.error("Aggregate view consumer died", e);
       running = false;

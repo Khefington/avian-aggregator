@@ -18,13 +18,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * The live map (sightings per cell and species, effort per cell), held in memory by every view
- * replica.
+ * The live map (sightings per hexagon and species, effort per hexagon), kept in memory by every
+ * copy of the view.
  *
- * Each aggregator replica only holds counts for its own partitions. Rather than querying every
- * replica, each view replica reads all partitions of the compacted aggregate topics
- * AggregateConsumer, so every replica converges on identical state and a browser gets the
- * same map whichever replica answers.
+ * Each aggregator only holds the totals for its own lanes. Instead of asking each aggregator, every
+ * view reads all lanes of the aggregate topics (see AggregateConsumer), so every view has the same
+ * map and a browser sees the same thing whichever copy answers.
  */
 public final class AggregateView implements Managed {
 
@@ -99,7 +98,7 @@ public final class AggregateView implements Managed {
     lastUpdateAtMs = System.currentTimeMillis();
   }
 
-  // ------------------------------------------------------------- read side
+  // What the page reads
 
   public boolean isHealthy() {
     return consumer != null && consumer.running();
@@ -134,18 +133,21 @@ public final class AggregateView implements Managed {
     return lastUpdateAtMs;
   }
 
-  /** Latest reset requested (log order on the control topic), 0 if never reset. */
+  /** The latest Clear requested (in the order they were sent), 0 if never cleared. */
   public long currentResetId() {
     return control.currentResetId();
   }
 
-  /** Species the current Clear retained (empty if it cleared everything or there was none). */
+  /** Species the current Clear kept (empty if it cleared everything or there was none). */
   public List<String> currentRetain() {
     var m = control.latest();
     return m == null ? List.of() : m.retainSpecies();
   }
 
-  /** Aggregate partitions (sightings, effort, tracks, zones) that have applied the current reset. */
+  /**
+   * How many aggregate lanes (sightings, effort, tracks, zones) have finished applying the current
+   * Clear.
+   */
   public int partitionsReset() {
     long current = currentResetId();
     return (int) partitionResetIds.values().stream().filter(id -> id == current).count();
@@ -155,12 +157,12 @@ public final class AggregateView implements Managed {
     return consumer == null ? 0 : consumer.partitionCount();
   }
 
-  /** Removes and returns the cell/species keys changed since the last call. */
+  /** Removes and returns the hexagon/species keys changed since the last call. */
   public List<String> drainDirtyCells() {
     return dirtyCells.drain();
   }
 
-  /** Removes and returns the effort cells changed since the last call. */
+  /** Removes and returns the effort hexagons changed since the last call. */
   public List<String> drainDirtyEffort() {
     return dirtyEffort.drain();
   }

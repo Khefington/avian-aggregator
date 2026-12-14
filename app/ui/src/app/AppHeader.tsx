@@ -6,13 +6,13 @@ import { ResourceStats } from "./ResourceStats";
 
 interface Props {
   live: LiveState;
-  /** Totals of the map on screen (live, or the scrubbed past moment). */
+  /** Totals for the map on screen (live, or the past moment picked). */
   totals: Totals;
   speciesCount: number;
-  /** True while showing a past moment: the live-only figures show a dash. */
+  /** True while showing a past moment: figures that only make sense live show a dash. */
   viewing: boolean;
   behind: boolean;
-  /** The scenario player's sent rate while it runs, else null. */
+  /** How fast the scenario player is sending while it runs, otherwise null. */
   sending: number | null;
   clearing: boolean;
   confirming: boolean;
@@ -22,7 +22,7 @@ interface Props {
   onClear: (retain: string[]) => void;
 }
 
-/** Title, connection state, headline numbers and the Clear button. */
+/** The top bar: title, connection state, the main numbers, CPU/memory, and the Clear button. */
 export function AppHeader({ live, totals, speciesCount, viewing, behind, sending, clearing,
   confirming, liveSpecies, onConfirm, onCancel, onClear }: Props) {
   const processed = live.pipeline?.processedPerSecond ?? 0;

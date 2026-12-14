@@ -4,12 +4,16 @@ import type { ScenarioStatus } from "./types";
 export interface ScenarioState {
   status: ScenarioStatus | null;
   error: string | null;
-  /** Replace the status right away (after start/stop) instead of waiting for the next poll. */
+  /**
+   * Replace the status straight away (after start or stop) instead of waiting for the next check.
+   */
   setStatus: (s: ScenarioStatus) => void;
   setError: (e: string | null) => void;
 }
 
-/** One poll of /api/scenario per second, shared by the header and the scenario panel. */
+/**
+ * Checks the scenario player's status once a second; the header and the scenario panel share it.
+ */
 export function useScenario(): ScenarioState {
   const [status, setStatusState] = useState<ScenarioStatus | null>(null);
   const [error, setError] = useState<string | null>(null);

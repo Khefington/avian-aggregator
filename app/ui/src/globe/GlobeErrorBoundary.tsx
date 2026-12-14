@@ -1,6 +1,6 @@
 import { Component, type ReactNode } from "react";
 
-/** Shows a message instead of a blank panel if the globe throws while starting or rendering. */
+/** Shows a message instead of an empty panel if the globe fails while starting or drawing. */
 export class GlobeErrorBoundary extends Component<{ children: ReactNode }, { error: string | null }> {
   state = { error: null as string | null };
   static getDerivedStateFromError(e: unknown) {

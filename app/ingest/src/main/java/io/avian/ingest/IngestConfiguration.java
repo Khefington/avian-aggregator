@@ -11,19 +11,21 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
+/** The ingest service's settings, read from its YAML config file (and environment variables). */
 public class IngestConfiguration extends Configuration {
 
   @Valid @NotNull private KafkaSettings kafka = new KafkaSettings();
 
-  /** The single root directory every source file is derived from. */
+  /** The inbox folder; every watched subfolder is inside it. */
   @NotEmpty private String inboxRoot = "/data/inbox";
 
-  /** One entry per subdirectory of {@link #inboxRoot}. Add an entry to watch another one. */
+  /** One entry per watched subfolder of the inbox. Add an entry to watch another one. */
   @Valid @NotEmpty private List<SourceConfig> sources = List.of(new SourceConfig());
 
   /**
-   * Stable per-replica id. It becomes part of the Kafka transactional.id, which is what lets Kafka
-   * fence a zombie copy of this replica. In Swarm, set it from {@code {{.Task.Slot}}}.
+   * A fixed id for each copy of the service. It becomes part of the copy's Kafka transaction name,
+   * which lets Kafka shut out an old, stuck copy that comes back to life. Under Swarm, set it from
+   * {{.Task.Slot}}.
    */
   @NotEmpty private String instanceId = "1";
 
@@ -31,7 +33,10 @@ public class IngestConfiguration extends Configuration {
 
   @Min(100) private long pollIntervalMs = 1000;
 
-  /** Lines per Kafka transaction. Each chunk commits sightings and ledger progress atomically. */
+  /**
+   * Lines per transaction. Each batch of lines is sent together with a ledger note saying how far
+   * the file got.
+   */
   @Min(1) private int chunkSize = 5000;
 
   @Min(10_000) private int transactionTimeoutMs = 120_000;

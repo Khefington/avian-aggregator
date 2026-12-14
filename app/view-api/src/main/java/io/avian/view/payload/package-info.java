@@ -1,2 +1,5 @@
-/** JSON shapes the view sends to browsers (snapshots, diffs, history, pipeline meter). */
+/**
+ * The JSON the view sends to browsers: the whole map, changes, history, and the "keeping up"
+ * numbers.
+ */
 package io.avian.view.payload;

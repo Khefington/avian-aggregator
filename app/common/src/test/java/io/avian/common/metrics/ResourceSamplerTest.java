@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+/** Tests the CPU and memory readings against made-up Linux files for both container layouts. */
 class ResourceSamplerTest {
   @TempDir
   Path dir;
@@ -35,7 +36,8 @@ class ResourceSamplerTest {
   void readsCgroupV1AsOnRhel8() throws IOException {
     Path cg = dir.resolve("cg1");
     write(cg, "memory/memory.usage_in_bytes", "104857600\n");
-    write(cg, "memory/memory.limit_in_bytes", "9223372036854771712\n"); // no limit
+    // Linux's way of writing "no limit"
+    write(cg, "memory/memory.limit_in_bytes", "9223372036854771712\n");
     write(cg, "cpuacct/cpuacct.usage", "7000000000\n");
     write(cg, "cpu/cpu.cfs_quota_us", "-1\n");
     write(cg, "cpu/cpu.cfs_period_us", "100000\n");
@@ -71,9 +73,9 @@ class ResourceSamplerTest {
     sampler.sample();
     write(proc, "stat", "cpu  200 0 200 1000 0 0 0 0\ncpu0 200 0 200 1000 0 0 0 0\n");
     ResourceSample s = sampler.sample();
-    assertThat(s.nodeCpuBusyCores()).isEqualTo(0.5); // 200 of 400 ticks busy, one core
+    assertThat(s.nodeCpuBusyCores()).isEqualTo(0.5); // 200 of 400 time slices busy on one core
     assertThat(s.nodeMemoryUsedBytes()).isEqualTo(1500L * 1024);
-    assertThat(s.memoryBytes()).isPositive();       // this JVM's resident memory
+    assertThat(s.memoryBytes()).isPositive();       // this test program's own memory
     assertThat(s.cpuLimitCores()).isNull();
   }
 

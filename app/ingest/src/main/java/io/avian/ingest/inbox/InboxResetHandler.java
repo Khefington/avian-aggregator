@@ -15,9 +15,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * What a Clear does to the inbox. Files claimed or waiting from before it are discarded, except
- * per-species files whose species every Clear since kept: those finish under their old generation
- * with only the kept rows (see {@link io.avian.common.model.ResetChain#survivingSince}).
+ * What a Clear does to the inbox. Files taken or waiting from before it are discarded, except files
+ * of one species that every Clear since then kept: those are finished in their old round with only
+ * the kept rows (see ResetChain).
  */
 final class InboxResetHandler {
   private static final Logger LOG = LoggerFactory.getLogger(FileIngester.class);
@@ -43,17 +43,19 @@ final class InboxResetHandler {
         .map(LedgerEntry::resetGen).orElse(0L);
   }
 
-  /** The last Clear this instance finished handling (0 if none). */
+  /** The last Clear this copy finished handling (0 if none). */
   long handledResetId() {
     return handledResetId;
   }
 
-  /** Species whose rows still count for data stamped {@code gen}: null = all, empty = none. */
+  /**
+   * Species whose rows still count for reports from that round: null means all, empty means none.
+   */
   Set<String> surviving(long gen) {
     return control.chain().survivingSince(gen);
   }
 
-  /** True if a file of this source claimed under {@code gen} still has rows that count. */
+  /** True if a file of this kind, taken in that round, still has rows that count. */
   boolean keepsRows(InboxSource s, long gen) {
     Set<String> k = surviving(gen);
     return k == null || (s.handler().perSpecies() && !k.isEmpty());
@@ -64,9 +66,10 @@ final class InboxResetHandler {
     if (current == handledResetId) {
       return;
     }
-    // Files that landed before the Clear was requested were "sent in" before it. Using the request
-    // time (the marker id), not when this process noticed, keeps files written while the reset was
-    // still propagating. min() guards against a requester whose clock runs ahead of this node.
+    // Files that arrived before the Clear was requested were sent before it. Using the time of the
+    // request (the Clear's id), not when this copy noticed it, keeps files written while the Clear
+    // was still on its way. The smaller of the two guards against a requesting machine whose clock
+    // is ahead of this one.
     long cutoff = Math.min(current, control.observedAtLocalMs());
     Set<String> keep = surviving(handledResetId);
     int[] counts = new int[2]; // discarded, kept
@@ -74,7 +77,7 @@ final class InboxResetHandler {
       handleClaimed(s, current, counts);
       handleWaiting(s, current, cutoff, keep, counts);
     }
-    // Record that this instance handled the reset, so a restart doesn't purge newer files.
+    // Note that this copy handled the Clear, so a restart doesn't throw away newer files.
     LedgerEntry marker = new LedgerEntry(RESET_HANDLED_PREFIX + cfg.getInstanceId(), "", "",
         current, 0, 0, 0, true, cfg.getInstanceId(), System.currentTimeMillis());
     producer.beginTransaction();
@@ -97,7 +100,7 @@ final class InboxResetHandler {
       long gen = c == null ? -1 : c.gen();
       Set<String> k = gen < 0 ? Set.of() : surviving(gen);
       if (s.handler().perSpecies() && k != null && !k.isEmpty()) {
-        counts[1]++; // finished later under its old generation, retained species only
+        counts[1]++; // finished later in its old round, with only the kept species
       } else {
         counts[0] += outcomes.discard(s, claimed, ClaimName.originalName(claimed),
             "claimed before reset " + current);
@@ -113,13 +116,13 @@ final class InboxResetHandler {
         continue;
       }
       if (partial) {
-        // Claim it under the generation it arrived in; its retained rows still count.
+        // Take it in the round it arrived in; its rows of kept species still count.
         Path target = s.processing().resolve(ClaimName.create(handledResetId, waiting));
         try {
           Files.move(waiting, target, StandardCopyOption.ATOMIC_MOVE);
           counts[1]++;
         } catch (NoSuchFileException e) {
-          // another replica took it
+          // another copy took it
         }
       } else {
         counts[0] += outcomes.discard(s, waiting, waiting.getFileName().toString(),

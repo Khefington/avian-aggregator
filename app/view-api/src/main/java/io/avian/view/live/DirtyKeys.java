@@ -5,7 +5,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Keys changed since the last broadcast. Safe to add from one thread while another drains. */
+/**
+ * The keys that changed since the last update was sent. One thread can add while another takes
+ * them.
+ */
 final class DirtyKeys {
   private final Set<String> keys = ConcurrentHashMap.newKeySet();
 

@@ -9,9 +9,9 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.apache.kafka.streams.processor.api.Record;
 
 /**
- * Sums metrics per H3 cell, with the same exactly-once, reset and
- * history rules as sightings. Combined with sightings per cell, this gives "birds per hour of
- * looking", which corrects for observers clustering near cities.
+ * Adds up birding effort (checklists and minutes spent looking) per hexagon, with the same exactly-
+ * once, Clear and history rules as sightings. Dividing sightings by effort gives "birds per hour of
+ * looking", which stops busy birding spots near cities from looking like bird hotspots.
  */
 final class EffortCountProcessor extends AbstractGenerationalCounter<EffortCount> {
   static final String COUNTS_STORE = "effort-counts";
@@ -26,7 +26,7 @@ final class EffortCountProcessor extends AbstractGenerationalCounter<EffortCount
     super(COUNTS_STORE, RESET_STORE, PENDING_STORE, AGG_SINK, HISTORY_SINK);
   }
 
-  /** Effort is per cell, not per species, so a Clear never retains it. */
+  /** Effort is per hexagon, not per species, so a Clear never keeps it. */
   @Override
   protected String speciesOf(RawEvent event) {
     return null;

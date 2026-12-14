@@ -18,7 +18,10 @@ import { SpeciesList } from "./SpeciesList";
 import { StatusBanners } from "./StatusBanners";
 import { useViewPrefs } from "./useViewPrefs";
 
-/** The page: live (or scrubbed) data in, the map or globe and the panels around it out. */
+/**
+ * The whole page: takes the live data (or the map at a past moment) and lays out the header, the
+ * map or globe, and the side panels.
+ */
 export function App() {
   const live = useLiveState();
   const prefs = useViewPrefs();
@@ -42,7 +45,7 @@ export function App() {
   const history = useHistoricalMap(historyAt);
   const steps = useMemo(() => radarScale(metric), [metric]);
 
-  // The data on screen: the live stream, or the map at the chosen moment.
+  // What's on screen: the live map, or the map at the moment picked on the history slider.
   const viewing = historyAt !== null && history !== null;
   const source = useMemo(() => {
     if (viewing) {
@@ -73,7 +76,7 @@ export function App() {
     }
   };
 
-  // Species on the live map (not a scrubbed past one), most sightings first, for the Clear dialog.
+  // Species on the live map (not a past one), most sightings first, for the Clear dialog.
   const liveSpecies = useMemo(() => speciesBySightings(live.cells.values()),
     [confirming]); // eslint-disable-line react-hooks/exhaustive-deps
 

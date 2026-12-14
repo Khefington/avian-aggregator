@@ -14,8 +14,8 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 
 /**
- * {@code /api/scenario/*}: forwarded to the ingest service, which owns the producers, the inbox and
- * the reset generation. Browsers only ever talk to the view, through the one published port.
+ * Passes /api/scenario/... calls on to the ingest service, which runs the scenario player. Browsers
+ * only ever talk to the view, through its one public port.
  */
 @Path("/scenario")
 @Produces(MediaType.APPLICATION_JSON)

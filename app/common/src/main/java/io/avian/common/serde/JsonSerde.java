@@ -9,8 +9,9 @@ import org.apache.kafka.common.serialization.Serde;
 import org.apache.kafka.common.serialization.Serializer;
 
 /**
- * JSON serde for the event records. JSON keeps the prototype debuggable with console tools; a schema
- * registry with Avro or Protobuf is the natural next step once more producers exist.
+ * Turns the app's records into JSON for Kafka and back. JSON keeps every message readable with
+ * ordinary tools; a compact binary format (Avro or Protobuf) would be the next step if many more
+ * programs wrote to these topics.
  */
 public final class JsonSerde<T> implements Serde<T> {
 
@@ -45,7 +46,7 @@ public final class JsonSerde<T> implements Serde<T> {
   public Deserializer<T> deserializer() {
     return (topic, bytes) -> {
       if (bytes == null) {
-        return null; // tombstone
+        return null; // an empty message means "removed" (a tombstone)
       }
       try {
         return MAPPER.readValue(bytes, type);

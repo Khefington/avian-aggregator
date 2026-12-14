@@ -3,16 +3,20 @@ package io.avian.common.model;
 import java.util.List;
 
 /**
- * A tagged bird's predicted route for one leg: where it is expected to be from {@code startMs} to
- * {@code endMs}. Published before the leg's first fix, on the same partition (keyed by tag), so the
- * globe can draw the route dashed and the bird's actual fixes solid over it.
+ * A tagged bird's planned route for one leg of its journey: where it is expected to be from startMs
+ * to endMs. Sent before the leg's first GPS fix and down the same lane, so the globe can draw the
+ * route dashed and the bird's real positions as a solid line over it.
  *
- * @param path {@code [lon, lat]} at evenly spaced moments from start to end (at least 2 points)
+ * @param path the route as [longitude, latitude] points at evenly spaced moments from start to end
+ *   (at least 2)
  */
 public record RoutePlan(String tagId, String species, long startMs, long endMs,
     List<double[]> path) {
 
-  /** How far along the leg {@code t} is: 0 at the start, 1 at the end, clamped. */
+  /**
+   * How far along the leg the bird is meant to be at time t: 0 at the start, 1 at the end, never
+   * outside that.
+   */
   public double progressAt(long t) {
     if (endMs <= startMs) {
       return 1;
@@ -20,7 +24,7 @@ public record RoutePlan(String tagId, String species, long startMs, long endMs,
     return Math.max(0, Math.min(1, (t - startMs) / (double) (endMs - startMs)));
   }
 
-  /** The expected {@code [lon, lat]} at a progress between 0 and 1, interpolated along the path. */
+  /** Where the bird should be at a given progress (0 to 1), in between the route's points. */
   public double[] positionAt(double progress) {
     double x = Math.max(0, Math.min(1, progress)) * (path.size() - 1);
     int i = Math.min((int) x, path.size() - 2);

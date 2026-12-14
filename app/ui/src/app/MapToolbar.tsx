@@ -21,7 +21,10 @@ interface Props {
   onExpand: (on: boolean) => void;
 }
 
-/** Above the map: metric, species filter, 2D / 3D, how many hexagons are drawn, and Expand. */
+/**
+ * The bar above the map: what to color by, the species filter, 2D or 3D, how many hexagons are
+ * drawn, and Expand.
+ */
 export function MapToolbar({ metric, onMetric, species, onSpecies, speciesTotals, view3d, onView3d,
   hexCount, expanded, onExpand }: Props) {
   return (

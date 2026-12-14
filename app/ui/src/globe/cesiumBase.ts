@@ -1,4 +1,4 @@
-// Must run before the first `cesium` import: tells Cesium where its workers and assets are served.
-// Everything is bundled with the app (air-gapped); nothing is fetched from Cesium ion or the web.
+// Must run before Cesium is first loaded: tells Cesium where its helper files are. Everything ships
+// with the app (it works offline); nothing is fetched from the internet.
 (window as unknown as { CESIUM_BASE_URL: string }).CESIUM_BASE_URL = "/cesium/";
 export {};

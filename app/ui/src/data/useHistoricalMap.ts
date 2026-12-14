@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import type { HistoricalMap } from "./types";
 
-/** Loads the map at a past moment; debounced so dragging the scrubber doesn't flood the server. */
+/**
+ * Loads the map at a past moment. Waits a moment after the slider stops moving, so dragging doesn't
+ * flood the server.
+ */
 export function useHistoricalMap(at: number | null) {
   const [map, setMap] = useState<HistoricalMap | null>(null);
   useEffect(() => {
@@ -15,7 +18,7 @@ export function useHistoricalMap(at: number | null) {
         const r = await fetch(`/api/history/map?at=${at}`, { signal: ctrl.signal });
         if (r.ok) setMap(await r.json());
       } catch {
-        /* superseded by a newer request */
+        // a newer request replaced this one
       }
     }, 120);
     return () => {

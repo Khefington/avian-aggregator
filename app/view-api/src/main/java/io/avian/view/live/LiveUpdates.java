@@ -22,12 +22,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Pushes the shared state to every connected browser over Server-Sent Events.
- *
- * A new client first receives a full snapshot, then a diff every
- * interval containing the latest value of each key that changed. Diffs carry
- * absolute values, not increments, so a client that misses or repeats one still converges. After a
- * reset (or a very large change) everyone gets a fresh snapshot instead.
+ * Pushes the shared map to every open browser over a live stream (Server-Sent Events). A new
+ * browser first gets the whole map, then every interval the latest value of each key that changed.
+ * Values are full totals, not additions, so a browser that misses or repeats one still ends up
+ * right. After a Clear (or a very large change) everyone gets the whole map again.
  */
 public final class LiveUpdates implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(LiveUpdates.class);
@@ -75,7 +73,10 @@ public final class LiveUpdates implements Managed {
     return clients.stats();
   }
 
-  /** From the PipelineMeter, once a second: a tiny event, so the rate can fall to 0 when idle. */
+  /**
+   * From PipelineMeter, once a second: a small update, so the rate can drop to 0 when nothing is
+   * happening.
+   */
   public void publishPipeline(Pipeline p) {
     pipeline = p;
     synchronized (lock) {
@@ -85,7 +86,7 @@ public final class LiveUpdates implements Managed {
     }
   }
 
-  /** From the ResourceView, every two seconds: CPU and memory for the top bar. */
+  /** From ResourceView, every 2 seconds: CPU and memory for the top bar. */
   public void publishResources(ResourceSummary r) {
     resources = r;
     synchronized (lock) {
@@ -108,7 +109,10 @@ public final class LiveUpdates implements Managed {
         new ArrayList<>(view.layers().tracks()), new ArrayList<>(view.layers().zones()));
   }
 
-  /** Sends the snapshot and registers the sink under the same lock the tick uses: no gap, no race. */
+  /**
+   * Sends the whole map and adds the browser in one step, under the same lock the updates use, so
+   * it can't miss or double an update.
+   */
   public void subscribe(SseEventSink sink, Sse sse) {
     synchronized (lock) {
       clients.add(sink, sse, "snapshot", snapshot());

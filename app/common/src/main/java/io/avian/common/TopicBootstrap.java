@@ -15,18 +15,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Creates the application's topics if they are missing, and waits for the cluster to be reachable.
- *
- * Every service calls this at startup instead of relying on start order. 
- * Creating a topic that already exists is a no-op, so it is safe for several
- * replicas to race here.
+ * Waits for Kafka to be reachable and creates any missing topics. Every service does this at
+ * startup, so they can start in any order. Creating a topic that already exists does nothing, so
+ * several copies can safely do it at once.
  */
 public final class TopicBootstrap {
   private static final Logger LOG = LoggerFactory.getLogger(TopicBootstrap.class);
 
   private TopicBootstrap() {}
 
-  /** Blocks until the cluster answers and all topics exist, or throws after the startup timeout. */
+  /** Waits until Kafka answers and all topics exist, or gives up after the startup timeout. */
   public static void ensureTopics(KafkaSettings settings) {
     Instant deadline = Instant.now().plus(settings.startupTimeout());
     Properties props = settings.withOverrides(settings.baseProperties());
@@ -41,7 +39,7 @@ public final class TopicBootstrap {
         ClientQuotas.apply(admin, settings);
         return;
       } catch (PartitionMismatch e) {
-        // configuration error: retrying can't fix it
+        // a configuration mistake: retrying can't fix it
         throw e;
       } catch (Exception e) {
         if (Instant.now().isAfter(deadline)) {
@@ -84,8 +82,8 @@ public final class TopicBootstrap {
     for (Map.Entry<String, TopicDescription> e : described.entrySet()) {
       int actual = e.getValue().partitions().size();
       if (actual != settings.getPartitions()) {
-        // Never auto-fix: keys are hashed by partition count, so changing it on live topics would
-        // split counts across partitions, and Kafka Streams' state no longer lines up.
+        // Never change the lane count automatically: each key's lane depends on the count, so
+        // changing it would split totals for the same key across two lanes.
         throw new PartitionMismatch("Topic " + e.getKey() + " has " + actual + " partitions but "
             + "the configuration says " + settings.getPartitions());
       }

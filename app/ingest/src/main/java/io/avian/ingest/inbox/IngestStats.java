@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Counters shown on {@code GET /api/status}. */
+/** The counters shown on the status page (GET /api/status). */
 public final class IngestStats {
 
   final AtomicLong filesCompleted = new AtomicLong();
@@ -12,7 +12,9 @@ public final class IngestStats {
   final AtomicLong accepted = new AtomicLong();
   final AtomicLong rejected = new AtomicLong();
   final AtomicLong transactions = new AtomicLong();
-  /** Rows of pre-Clear files dropped because the Clear didn't retain their species. */
+  /**
+   * Rows from files sent before a Clear, thrown away because the Clear didn't keep their species.
+   */
   final AtomicLong droppedByReset = new AtomicLong();
   final AtomicReference<FileReport> lastFile = new AtomicReference<>();
   final AtomicReference<String> lastError = new AtomicReference<>();

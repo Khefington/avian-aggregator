@@ -6,7 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Sums service samples into a {@link ResourceSummary}; each machine is counted once. */
+/** Adds up the services' CPU/memory samples into a summary; each machine is counted once. */
 final class ResourceTotals {
 
   private ResourceTotals() {}
@@ -30,7 +30,8 @@ final class ResourceTotals {
         memLimit += s.memoryLimitBytes();
         anyMemLimit = true;
       }
-      perNode.merge(s.node(), s, (a, b) -> b.atMs() >= a.atMs() ? b : a); // newest per machine
+      // the newest sample from each machine
+      perNode.merge(s.node(), s, (a, b) -> b.atMs() >= a.atMs() ? b : a);
     }
     double nodeBusy = 0;
     int nodeCores = 0;

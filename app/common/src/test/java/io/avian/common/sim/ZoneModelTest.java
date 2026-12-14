@@ -8,6 +8,10 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Tests the zone schedule: flyways first, then a new zone every few seconds, a restart after a
+ * Clear, and unique names.
+ */
 class ZoneModelTest {
   private static final long T0 = 1_800_000_000_000L;
 
@@ -52,9 +56,9 @@ class ZoneModelTest {
     Set<String> names = new HashSet<>();
     for (long seed : new long[] {7, 11}) {
       ZoneModel m = new ZoneModel(seed);
-      m.due(T0); // starts the schedule
+      m.due(T0); // the first call starts the schedule
       m.due(T0 + 60_000).stream()
-          .filter(z -> !z.kind().equals(Zone.FLYWAY)) // a flyway is the same corridor every run
+          .filter(z -> !z.kind().equals(Zone.FLYWAY)) // a flyway is the same corridor in every run
           .forEach(z -> assertThat(names.add(z.name())).as(z.name()).isTrue());
     }
     assertThat(names).hasSize(24);

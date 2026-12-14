@@ -18,6 +18,10 @@ const fmt1 = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const count = (n: number, one: string, many: string) => `${fmt.format(n)} ${n === 1 ? one : many}`;
 const hours = (minutes: number) => `${fmt1.format(minutes / 60)} h`;
 
+/**
+ * The 2D map of the lower 48 states, with hexagons colored by the chosen measure and a tooltip on
+ * hover.
+ */
 export function UsMap({ cells, metric, steps, speciesLabel }: Props) {
   const [hover, setHover] = useState<
     { cell: string; x: number; y: number; flipX: boolean; flipY: boolean } | null>(null);
@@ -25,7 +29,7 @@ export function UsMap({ cells, metric, steps, speciesLabel }: Props) {
 
   const byCell = useMemo(() => new Map(cells.map((c) => [c.cell, c])), [cells]);
 
-  // One handler for the whole layer (event delegation), so hexagons don't need per-render closures.
+  // One mouse handler for the whole layer, so each hexagon doesn't need its own.
   const onMove = useCallback((e: React.MouseEvent<SVGGElement>) => {
     const cell = (e.target as Element).getAttribute("data-cell");
     const r = wrapRef.current?.getBoundingClientRect();

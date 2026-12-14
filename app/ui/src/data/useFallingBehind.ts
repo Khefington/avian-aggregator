@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Pipeline } from "./types";
 
 /**
- * True when the backlog is meaningfully larger than it was ~10 s ago: the input is arriving faster
- * than the cluster processes it. A single number can't say that; its direction can.
+ * True when the backlog is clearly bigger than it was about 10 seconds ago, meaning reports arrive
+ * faster than they are counted. One backlog number can't tell you that; whether it is growing can.
  */
 export function useFallingBehind(pipeline: Pipeline | null): boolean {
   const history = useRef<{ t: number; b: number }[]>([]);

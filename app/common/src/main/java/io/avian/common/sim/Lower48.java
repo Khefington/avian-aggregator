@@ -1,9 +1,9 @@
 package io.avian.common.sim;
 
-/** A rough outline of the continental US, to keep simulated observers on land. */
+/** A rough outline of the lower 48 states, used to keep simulated birders on land. */
 final class Lower48 {
 
-  /** Rough outline of the continental US (lon, lat). Points outside are re-drawn. */
+  /** The outline as (longitude, latitude) points. A birder placed outside it is placed again. */
   private static final double[][] LOWER_48 = {
       {-124.7, 48.4}, {-123.0, 49.0}, {-95.2, 49.0}, {-89.6, 48.0}, {-84.8, 46.9}, {-82.4, 45.3},
       {-82.5, 42.0}, {-79.0, 42.8}, {-79.2, 43.5}, {-76.5, 44.2}, {-74.9, 45.0}, {-71.5, 45.0},
@@ -18,7 +18,7 @@ final class Lower48 {
 
   private Lower48() {}
 
-  /** True if (lat, lon) is inside the outline. */
+  /** True if the point is inside the outline. */
   static boolean contains(double lat, double lon) {
     boolean inside = false;
     for (int i = 0, j = LOWER_48.length - 1; i < LOWER_48.length; j = i++) {

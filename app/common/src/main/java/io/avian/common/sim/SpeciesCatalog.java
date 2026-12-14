@@ -2,7 +2,7 @@ package io.avian.common.sim;
 
 import java.util.List;
 
-/** The simulated species and where each is common (Gaussian hotspots). Real-ish, for the demo. */
+/** The simulated species and where each one is common. Roughly realistic, for the demo. */
 public final class SpeciesCatalog {
 
   public static final List<SimulatedSpecies> SPECIES = List.of(

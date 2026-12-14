@@ -15,8 +15,9 @@ import { TrackLayer } from "./TrackLayer";
 import { ZoneLayer } from "./ZoneLayer";
 
 /**
- * The 3D globe, loaded on demand. Built on @cesium/engine directly (see cesiumContext.ts for why
- * not Resium); each layer is its own component that adds and removes its Cesium primitives.
+ * The 3D globe, loaded only when it is first shown. It uses the Cesium engine directly
+ * (cesiumContext.ts explains why); each layer is its own component that adds and removes its own
+ * shapes.
  */
 export default function Globe(props: GlobeProps) {
   const renderer = useMemo(() => detectRenderer(), []);

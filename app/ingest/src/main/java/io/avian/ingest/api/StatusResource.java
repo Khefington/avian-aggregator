@@ -10,7 +10,10 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import java.util.Map;
 
-/** {@code /api/status}: this ingester's sources, handled Clear and counters. */
+/**
+ * The ingest service's status page (/api/status): its watched folders, the last Clear it handled,
+ * and its counters.
+ */
 @Path("/status")
 @Produces(MediaType.APPLICATION_JSON)
 public class StatusResource {

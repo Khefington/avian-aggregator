@@ -5,8 +5,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * The whole machine's CPU and memory from {@code /proc}. Inside a container {@code /proc/stat} and
- * {@code /proc/meminfo} still describe the host, so these include Kafka and everything else on it.
+ * Reads the whole machine's CPU and memory use from Linux's /proc files. Even inside a container
+ * these describe the whole machine, so they include Kafka and everything else running on it.
  */
 final class HostStats {
   private final Path proc;
@@ -15,14 +15,18 @@ final class HostStats {
     this.proc = proc;
   }
 
-  /** {busy, total} CPU time in clock ticks since boot, summed over all cores; null if unreadable. */
+  /**
+   * CPU time since the machine started, as {busy, total} in clock ticks across all cores; null if
+   * unreadable.
+   */
   long[] cpuTicks() {
     String stat = read("stat");
     if (stat == null) {
       return null;
     }
     String first = stat.substring(0, stat.indexOf('\n'));
-    String[] f = first.trim().split("\\s+"); // cpu user nice system idle iowait irq softirq steal
+    // the columns are: user nice system idle iowait irq softirq steal
+    String[] f = first.trim().split("\\s+");
     long total = 0;
     for (int i = 1; i < f.length && i <= 8; i++) {
       total += Long.parseLong(f[i]);
@@ -31,7 +35,7 @@ final class HostStats {
     return new long[] {total - idle, total};
   }
 
-  /** The machine's cores (lines cpu0, cpu1...), or 1 if unreadable. */
+  /** How many cores the machine has, or 1 if that can't be read. */
   int cores() {
     String stat = read("stat");
     if (stat == null) {
@@ -46,7 +50,7 @@ final class HostStats {
     return Math.max(1, n);
   }
 
-  /** {used, total} memory in bytes (used = total - available); null if unreadable. */
+  /** Memory in bytes as {used, total}, where used = total minus available; null if unreadable. */
   long[] memory() {
     String info = read("meminfo");
     if (info == null) {

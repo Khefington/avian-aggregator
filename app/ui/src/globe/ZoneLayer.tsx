@@ -7,8 +7,8 @@ import type { Layers, Profile } from "./globeTypes";
 import { zoneOutline } from "./zoneOutline";
 
 /**
- * Zones as translucent fills draped on the ground (Cesium ground primitives) with ground-clamped
- * outlines. On the ground they can't cut through the hexagons or tracks, which float above.
+ * Zones as see-through fills laid flat on the ground, with outlines on the ground too. On the
+ * ground they can't cut through the hexagons or tracks, which float above.
  */
 export const ZoneLayer = memo(function ZoneLayer({ zones, layers, profile }: { zones: Zone[];
   layers: Layers; profile: Profile }) {
@@ -26,7 +26,7 @@ export const ZoneLayer = memo(function ZoneLayer({ zones, layers, profile }: { z
       if (z.geometry.type === "Point") {
         const [lo, la] = z.geometry.coordinates;
         const r = (z.properties.radiusKm ?? 10) * 1000;
-        // No height: Cesium drapes the ellipse on the ground.
+        // No height: the circle is laid on the ground.
         added.push(cesiumWidget.entities.add({ name, position: Cartesian3.fromDegrees(lo, la),
           ellipse: { semiMajorAxis: r, semiMinorAxis: r, material: fill,
             granularity: profile.name === "low" ? Math.PI / 24 : Math.PI / 90 } }));
@@ -40,8 +40,8 @@ export const ZoneLayer = memo(function ZoneLayer({ zones, layers, profile }: { z
         positions: Cartesian3.fromDegreesArray(zoneOutline(z).flat()),
         clampToGround: true, width: 2, material: line } }));
     });
-    // Ground geometry is built in web workers. In request-render mode nothing redraws when it
-    // arrives, so keep asking for frames until the entity display reports ready (max 60 s).
+    // Shapes on the ground are built in the background. Since the globe only redraws when asked,
+    // keep asking for frames until they are ready (for up to 60 seconds).
     let tries = 0;
     const id = window.setInterval(() => {
       if (cesiumWidget.isDestroyed() || ++tries > 240) return window.clearInterval(id);

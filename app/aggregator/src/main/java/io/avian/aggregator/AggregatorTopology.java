@@ -17,9 +17,12 @@ import org.apache.kafka.streams.Topology;
 import org.apache.kafka.streams.state.Stores;
 
 /**
- * Built with the Processor API so each counter can feed two sinks: totals and history. The
- * busy stores have caching on: repeated updates to a key between exactly-once commits become one
- * changelog write instead of one per record.
+ * Wires up the counting: which topics are read, which counter handles each, and where results go.
+ * Sightings and effort each feed two outputs (current totals and history); tracks and zones only
+ * have current totals.
+ *
+ * The busiest storage is cached: several updates to the same key between two commits are saved to
+ * disk once, not once per report.
  */
 public final class AggregatorTopology {
   private AggregatorTopology() {}
@@ -32,7 +35,7 @@ public final class AggregatorTopology {
         : data instanceof AggEvent a ? JsonSerde.of(AggEvent.class).serializer().serialize(topic, a)
         : JsonSerde.of(HistoryEvent.class).serializer().serialize(topic, (HistoryEvent) data);
 
-    // ---- sightings
+    // Sightings: counted per hexagon and species.
     t.addSource("sightings-source", Serdes.String().deserializer(), rawDeser, Topics.RAW);
     t.addProcessor("sightings-counter", SightingCountProcessor::new, "sightings-source");
     t.addStateStore(Stores.keyValueStoreBuilder(
@@ -48,7 +51,7 @@ public final class AggregatorTopology {
     t.addSink(SightingCountProcessor.HISTORY_SINK, Topics.HISTORY, keySer, anySer,
         new SamePartitionAsInput(), "sightings-counter");
 
-    // ---- effort
+    // Effort: birding checklists, summed per hexagon.
     t.addSource("effort-source", Serdes.String().deserializer(), rawDeser, Topics.EFFORT_RAW);
     t.addProcessor("effort-counter", EffortCountProcessor::new, "effort-source");
     t.addStateStore(Stores.keyValueStoreBuilder(
@@ -64,7 +67,7 @@ public final class AggregatorTopology {
     t.addSink(EffortCountProcessor.HISTORY_SINK, Topics.HISTORY, keySer, anySer,
         new SamePartitionAsInput(), "effort-counter");
 
-    // ---- tracks (no history: tracks are a live layer)
+    // Tracks: each tagged bird's route and GPS fixes. No history, because tracks are a live layer.
     t.addSource("tracks-source", Serdes.String().deserializer(), rawDeser, Topics.TRACKS_RAW);
     t.addProcessor("track-builder", TrackProcessor::new, "tracks-source");
     t.addStateStore(Stores.keyValueStoreBuilder(
@@ -75,7 +78,7 @@ public final class AggregatorTopology {
             Serdes.String(), JsonSerde.of(ResetChain.class)), "track-builder");
     t.addSink(TrackProcessor.AGG_SINK, Topics.TRACKS_AGG, keySer, anySer, "track-builder");
 
-    // ---- zones (no history: zones are a live layer)
+    // Zones: flyways, sanctuaries and control zones. No history, because zones are a live layer.
     t.addSource("zones-source", Serdes.String().deserializer(), rawDeser, Topics.ZONES_RAW);
     t.addProcessor("zone-keeper", ZoneProcessor::new, "zones-source");
     t.addStateStore(Stores.keyValueStoreBuilder(

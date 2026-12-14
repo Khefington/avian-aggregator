@@ -4,13 +4,13 @@ import io.avian.common.metrics.ResourceSample;
 import java.util.List;
 
 /**
- * CPU and memory for the top bar: the app services summed, and the machines they run on summed
- * (each machine once, Kafka included). Samples older than a few seconds are left out, so a stopped
- * service drops out of the totals.
+ * CPU and memory for the top bar: the app's services added up, and the machines they run on added
+ * up (each machine once, Kafka included). Samples more than a few seconds old are left out, so a
+ * stopped service drops out of the totals.
  *
- * @param appCpuLimitCores the services' CPU limits summed, or null if none has one
- * @param appMemoryLimitBytes the services' memory limits summed, or null if none has one
- * @param services the latest sample of each service instance
+ * @param appCpuLimitCores the services' CPU limits added up, or null if none has one
+ * @param appMemoryLimitBytes the services' memory limits added up, or null if none has one
+ * @param services the latest sample from each copy of each service
  */
 public record ResourceSummary(long atMs, double appCpuCores, Double appCpuLimitCores,
     long appMemoryBytes, Long appMemoryLimitBytes, int nodes, double nodeCpuBusyCores,

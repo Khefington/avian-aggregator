@@ -2,7 +2,7 @@ package io.avian.common.csv;
 
 import io.avian.common.model.Fix;
 
-/** Parse outcome: exactly one of fix / reason is set. */
+/** The result of reading one GPS row: either a fix, or the reason the row was rejected. */
 public record FixParseResult(Fix fix, String reason) {
   public boolean accepted() {
     return fix != null;

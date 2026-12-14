@@ -2,7 +2,9 @@ package io.avian.common.csv;
 
 import io.avian.common.model.Sighting;
 
-/** Parse outcome: exactly one of sighting / reason is set. */
+/**
+ * The result of reading one sighting row: either a sighting, or the reason the row was rejected.
+ */
 public record SightingParseResult(Sighting sighting, String reason) {
   static SightingParseResult ok(Sighting s) {
     return new SightingParseResult(s, null);

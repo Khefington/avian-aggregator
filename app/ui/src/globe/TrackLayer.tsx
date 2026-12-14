@@ -10,8 +10,8 @@ const positions = (pts: [number, number, number][]) =>
   Cartesian3.fromDegreesArrayHeights(pts.flatMap(([lo, la, h]) => [lo, la, h]));
 
 /**
- * Each tagged bird's predicted route as a dashed arc, its actual fixes as a solid arc over it (the
- * progress so far), and a dot where it is now. Three collections, three draw calls in all.
+ * Each tagged bird's planned route as a dashed arc, its real positions so far as a solid arc over
+ * it, and a dot where it is now. Three sets of shapes, drawn in three goes in all.
  */
 export function TrackLayer({ tracks, version, profile, visible, species }: { tracks: Map<string, Track>;
   version: number; profile: Profile; visible: boolean; species: string | null }) {

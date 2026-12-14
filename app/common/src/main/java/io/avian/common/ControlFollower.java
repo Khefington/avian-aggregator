@@ -21,8 +21,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Follows {@code avian.control} and exposes the latest reset. Reads with {@code read_committed},
- * so a reset becomes visible here only after its RESET markers are committed to every raw partition.
+ * Keeps track of the latest Clear by reading avian.control. A Clear only shows up here once its
+ * markers have been written into every lane of every raw topic, so when this class reports a Clear,
+ * it has fully taken effect.
  */
 public final class ControlFollower implements AutoCloseable {
   private static final Logger LOG = LoggerFactory.getLogger(ControlFollower.class);
@@ -55,30 +56,36 @@ public final class ControlFollower implements AutoCloseable {
     return this;
   }
 
-  /** Blocks until the existing history has been read, so callers start with the true latest reset. */
+  /**
+   * Waits until all earlier Clears have been read, so callers start out knowing the real latest
+   * Clear.
+   */
   public void awaitCaughtUp(Duration timeout) throws InterruptedException {
     if (!caughtUp.await(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
       throw new IllegalStateException("Timed out reading " + Topics.CONTROL);
     }
   }
 
-  /** Id of the latest committed reset, or 0 if the app has never been reset. */
+  /** The id of the latest Clear, or 0 if the app has never been cleared. */
   public long currentResetId() {
     ResetMarker m = latest;
     return m == null ? 0L : m.resetId();
   }
 
-  /** The latest committed reset, or null if the app has never been reset. */
+  /** The latest Clear, or null if the app has never been cleared. */
   public ResetMarker latest() {
     return latest;
   }
 
-  /** Every reset seen, in log order: decides what data stamped with an older generation survives. */
+  /**
+   * Every Clear seen, oldest first. Used to decide whether a report sent before a Clear still
+   * counts.
+   */
   public ResetChain chain() {
     return chain;
   }
 
-  /** Local wall-clock time at which this process first saw the current reset. */
+  /** When (this machine's clock, ms) this program first saw the current Clear. */
   public long observedAtLocalMs() {
     return observedAtLocalMs;
   }
@@ -107,7 +114,7 @@ public final class ControlFollower implements AutoCloseable {
         }
       }
     } catch (WakeupException e) {
-      // shutting down
+      // the program is shutting down
     } catch (RuntimeException e) {
       LOG.error("Control follower stopped", e);
     } finally {

@@ -1,4 +1,4 @@
-/** One line about a picked bird: tag, species, fixes, and how far along its route it is. */
+/** One line about a clicked bird: tag, species, fixes, and how far along its route it is. */
 export function trackText(t: { tagId: string; species: string; fixes: number;
   progress: number | null }): string {
   const along = t.progress === null ? "" : ` · ${Math.round(t.progress * 100)}% along its route`;

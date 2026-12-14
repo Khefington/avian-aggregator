@@ -6,24 +6,25 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The name a file gets when a replica claims it: {@code {claimId}__g{resetGen}__{original}}. The
- * claim id keys the file's progress in the ledger; the generation is the Clear it was claimed under.
+ * The name a file is given when a copy of the service takes it: "{claimId}__g{round}__{original
+ * name}". The claim id is how the ledger tracks the file's progress; the round is the one it was
+ * taken in.
  */
 record ClaimName(String claimId, long gen, String original) {
   private static final Pattern CLAIMED = Pattern.compile("^([0-9a-f-]{36})__g(\\d+)__(.+)$");
 
-  /** A new, unique claim name for {@code file} under generation {@code gen}. */
+  /** A new, unique name for taking this file in this round. */
   static String create(long gen, Path file) {
     return UUID.randomUUID() + "__g" + gen + "__" + file.getFileName();
   }
 
-  /** The parsed name, or null if the file in processing/ wasn't named by a claim. */
+  /** The parts of a taken file's name, or null if the name wasn't made by create. */
   static ClaimName parse(Path claimed) {
     Matcher m = CLAIMED.matcher(claimed.getFileName().toString());
     return m.matches() ? new ClaimName(m.group(1), Long.parseLong(m.group(2)), m.group(3)) : null;
   }
 
-  /** The file's name before it was claimed (the whole name if it isn't a claim name). */
+  /** The file's name before it was taken (the whole name, if it wasn't renamed). */
   static String originalName(Path claimed) {
     ClaimName c = parse(claimed);
     return c == null ? claimed.getFileName().toString() : c.original();

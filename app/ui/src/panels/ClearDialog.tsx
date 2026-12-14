@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 
 interface Props {
-  /** Species currently on the map, most sightings first. */
+  /** Species on the map now, most sightings first. */
   species: { name: string; sightings: number }[];
   onCancel: () => void;
   onClear: (retain: string[]) => void;
@@ -10,9 +10,9 @@ interface Props {
 const fmt = new Intl.NumberFormat();
 
 /**
- * Confirms a Clear and lets the user keep some species. Kept species are untouched by the Clear:
- * their counts, history, tracks and anything of theirs still in flight carry on. Observer effort is
- * always cleared, so their birds-per-hour restarts.
+ * Asks to confirm a Clear, and lets the user keep some species. Kept species aren't touched by the
+ * Clear: their totals, history, tracks and anything of theirs still on the way carry on. Effort is
+ * always cleared, so their birds per hour starts again.
  */
 export function ClearDialog({ species, onCancel, onClear }: Props) {
   const [keep, setKeep] = useState<Set<string>>(new Set());

@@ -10,6 +10,10 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Tests reading sighting rows: what is accepted, what is rejected and why, and how species names
+ * are tidied.
+ */
 class SightingParserTest {
 
   private final SightingParser parser = new SightingParser(new H3Cells(4), 1_000L);

@@ -2,7 +2,7 @@ package io.avian.ingest.scenario;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-/** The scenario player's state, as {@code GET /api/scenario} shows it. Immutable snapshots. */
+/** The scenario player's state, as GET /api/scenario shows it. Each status is a fixed snapshot. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ScenarioStatus(boolean running, String runId, String mode, int targetRate,
     Integer durationSeconds, Long startedAtMs, long elapsedMs, long sentSightings,
@@ -10,7 +10,10 @@ public record ScenarioStatus(boolean running, String runId, String mode, int tar
     long filesWritten, Long generation, String lastError, String stoppedReason,
     AutoResetStatus autoReset) {
 
-  /** Not running: {@code last}'s totals with a stop reason (or a blank status if none). */
+  /**
+   * Not running: the last run's totals with the reason it stopped (or an empty status if there was
+   * none).
+   */
   static ScenarioStatus idle(ScenarioStatus last, String reason) {
     if (last == null) {
       return new ScenarioStatus(false, null, null, 0, null, null, 0, 0, 0, 0, 0, 0, 0, null, null,
@@ -22,7 +25,7 @@ public record ScenarioStatus(boolean running, String runId, String mode, int tar
         last.generation(), last.lastError(), reason, last.autoReset());
   }
 
-  /** A run that just started. */
+  /** A run that has just started. */
   static ScenarioStatus started(String runId, RunSettings run, long startedAtMs, Long generation,
       AutoResetStatus autoReset) {
     return new ScenarioStatus(true, runId, run.mode().name(), run.rate(), run.durationSeconds(),
@@ -47,7 +50,7 @@ public record ScenarioStatus(boolean running, String runId, String mode, int tar
         filesWritten, generation, lastError, stoppedReason, a);
   }
 
-  /** This status plus one tick's sends. Clears lastError and stoppedReason. */
+  /** This status plus one step's sends. Clears the last error and stop reason. */
   ScenarioStatus plus(boolean stillRunning, long elapsed, ScenarioBatch b, long birds,
       long minutes, long perSecond, long files, Long gen, AutoResetStatus a) {
     return new ScenarioStatus(stillRunning, runId, mode, targetRate, durationSeconds, startedAtMs,

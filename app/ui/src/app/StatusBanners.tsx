@@ -4,13 +4,15 @@ import { clock } from "./format";
 interface Props {
   reset: ResetStatus;
   resetError: string | null;
-  /** The scrubbed moment, or null when live. */
+  /** The past moment picked on the history slider, or null when live. */
   historyAt: number | null;
   history: HistoricalMap | null;
   onBackToLive: () => void;
 }
 
-/** Banners under the header: a Clear in progress, a failed Clear, or viewing a past moment. */
+/**
+ * Messages under the top bar: a Clear in progress, a Clear that failed, or "viewing a past moment".
+ */
 export function StatusBanners({ reset, resetError, historyAt, history, onBackToLive }: Props) {
   return (
     <>

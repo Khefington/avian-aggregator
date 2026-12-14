@@ -3,16 +3,14 @@ package io.avian.common.model;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
- * Envelope for the aggregate topics.
+ * One message on an aggregate topic (a current total). Which field is filled depends on the topic:
  *
- * <ul>
- *   <li>{@code avian.sightings.agg}, key {@code cell|species}, type COUNT: latest totals
- *   <li>{@code avian.effort.agg}, key {@code cell}, type EFFORT: latest effort totals
- *   <li>{@code avian.tracks.agg}, key {@code tagId}, type TRACK: a tagged bird's path and route
- *   <li>{@code avian.zones.agg}, key {@code zoneId}, type ZONE: a zone the scenario player published
- *   <li>null value: tombstone, the key was cleared by a reset
- *   <li>key {@code __reset__|<partition>}, type RESET: a raw partition finished applying a reset
- * </ul>
+ * - avian.sightings.agg, key "hexagon|species", type COUNT: the current sighting totals
+ * - avian.effort.agg, key "hexagon", type EFFORT: the current effort totals
+ * - avian.tracks.agg, key "tag id", type TRACK: a tagged bird's track and planned route
+ * - avian.zones.agg, key "zone id", type ZONE: a zone the scenario player published
+ * - an empty message (tombstone): the key was removed by a Clear
+ * - key "__reset__|lane", type RESET: that lane has finished applying a Clear
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record AggEvent(AggEventType type, CellCount count, EffortCount effort, Long resetId,

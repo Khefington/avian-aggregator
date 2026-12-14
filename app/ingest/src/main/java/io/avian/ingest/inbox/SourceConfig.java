@@ -6,10 +6,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
 /**
- * One watched subdirectory of the inbox root.
- *
- * Each format is an enum value plus a SourceHandler; the claim, transaction, recovery
- * and reset machinery in FileIngester is shared by all of them.
+ * One watched subfolder of the inbox. Each file format is a SourceFormat value plus a
+ * SourceHandler; taking files, transactions, crash recovery and Clears are handled the same way for
+ * all of them, in FileIngester.
  */
 public class SourceConfig {
 
@@ -19,11 +18,11 @@ public class SourceConfig {
 
   @NotNull private SourceFormat format = SourceFormat.SIGHTINGS_CSV;
 
-  /** File suffix that marks a file as complete. Writers should write *.tmp, then rename. */
+  /** The file ending that marks a file as complete. Writers should write *.tmp, then rename it. */
   @NotEmpty private String fileSuffix = ".csv";
 
   /**
-   * A file must be unmodified for this long before it is claimed. Protects against writers that
+   * A file must be unchanged for this long (ms) before it is taken. Protects against writers that
    * can't rename.
    */
   @jakarta.validation.constraints.Min(0) private long minFileAgeMs = 1000;

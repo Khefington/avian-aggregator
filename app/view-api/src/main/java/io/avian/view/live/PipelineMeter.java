@@ -24,16 +24,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Two numbers for "are we keeping up?", computed on the server on a fixed cadence:
- * processed per second: growth of the counted sightings on this replica, sampled every
- *       second and averaged over 5 s. Kafka hands committed data to read_committed consumers in
- *       bursts (one per aggregator commit), so a browser-side rate between arbitrary messages swung
- *       from 0 to 3× the truth; this one is steady when the input is.
- * backlog: sighting records in Kafka that the aggregator has not processed yet, i.e. its
- *       consumer-group lag on avian.sightings.raw (last stable offset minus committed
- *       offset, summed over partitions). It is the same figure kafka-consumer-groups.sh
- *       reports. While transactions are in flight it also includes their commit
- *       markers (at most one per partition per transaction), so it reads 0 exactly when idle.
+ * Works out two numbers for "are we keeping up?", on a fixed schedule:
+ *
+ * - Processed per second: how fast the counted sightings grow on this view, checked every second
+ *   and averaged over 5 seconds. Kafka hands over finished work in bursts (one per aggregator
+ *   commit), so a rate measured in the browser between single updates jumped between 0 and 3 times
+ *   the real value; this one is steady when the input is.
+ * - Backlog: sightings in Kafka the aggregator hasn't counted yet (the same "lag" figure Kafka's
+ *   own tools report). While transactions are open it also counts their bookkeeping markers (at
+ *   most one per lane per transaction), so it reads exactly 0 when nothing is happening.
  */
 public final class PipelineMeter implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(PipelineMeter.class);
@@ -65,8 +64,8 @@ public final class PipelineMeter implements Managed {
     p.put(AdminClientConfig.REQUEST_TIMEOUT_MS_CONFIG, "5000");
     p.put(AdminClientConfig.DEFAULT_API_TIMEOUT_MS_CONFIG, "8000");
     admin = Admin.create(p);
-    // Two threads: a slow Kafka lag query must never delay the 1 s rate sample, or deltas bunch
-    // up and the rate swings (measured: ±86% before, with the query on the same thread).
+    // Two threads: a slow question to Kafka about the backlog must never delay the 1-second rate
+    // check, or the rate swings (by up to 86%, when they shared a thread).
     exec = Executors.newScheduledThreadPool(2, r -> new Thread(r, "pipeline-meter"));
     exec.scheduleAtFixedRate(this::sampleSafely, 1, 1, TimeUnit.SECONDS);
     exec.scheduleWithFixedDelay(() -> backlog = lag(), 0, 2, TimeUnit.SECONDS);
@@ -100,7 +99,7 @@ public final class PipelineMeter implements Managed {
       total += c.sightings();
     }
     if (lastTotal >= 0 && total < lastTotal) {
-      processed.reset(); // a Clear: start the average afresh rather than report a negative rate
+      processed.reset(); // a Clear: start the average again rather than show a negative rate
     } else if (lastTotal >= 0) {
       processed.add(total - lastTotal);
     }

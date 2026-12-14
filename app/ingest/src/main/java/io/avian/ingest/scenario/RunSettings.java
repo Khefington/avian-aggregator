@@ -3,15 +3,17 @@ package io.avian.ingest.scenario;
 import java.util.Locale;
 import java.util.Set;
 
-/** A {@link StartRequest} with defaults filled in and every value checked. */
+/** A start request with the defaults filled in and every value checked. */
 record RunSettings(ScenarioMode mode, int rate, Integer durationSeconds, long seed,
     Integer autoResetAtSeconds, Set<String> retain, int stragglers, int fixesPerSecond,
     int tags) {
 
-  /** Highest sighting rate the player accepts. */
+  /** The highest sighting rate the player accepts (per second). */
   static final int MAX_RATE = 50_000;
 
-  /** @throws IllegalArgumentException naming the first value out of range */
+  /**
+   * @throws IllegalArgumentException naming the first value out of range
+   */
   static RunSettings of(StartRequest req) {
     ScenarioMode mode = ScenarioMode.valueOf(
         (req.mode() == null ? "KAFKA" : req.mode()).toUpperCase(Locale.ROOT));

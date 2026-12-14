@@ -1,4 +1,6 @@
 package io.avian.common.sim;
 
-/** A Gaussian cloud: center and spread in degrees. */
+/**
+ * An area where a species is common: a center, and how far (in degrees) it spreads out from there.
+ */
 public record Hotspot(double lat, double lon, double sigma) {}

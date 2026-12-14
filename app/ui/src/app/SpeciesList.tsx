@@ -9,7 +9,10 @@ interface Props {
   onSpecies: (s: string | null) => void;
 }
 
-/** The ranked species list; selecting one filters the map (selecting it again clears the filter). */
+/**
+ * The ranked list of species. Picking one shows only that species on the map; picking it again
+ * shows all.
+ */
 export function SpeciesList({ speciesTotals, metric, species, onSpecies }: Props) {
   const maxSpecies = speciesTotals[0]?.value ?? 0;
   const showValue = (v: number) => (metric === "perHour" ? fmt1.format(v) : fmt.format(v));

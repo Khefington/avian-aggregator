@@ -9,7 +9,7 @@ export interface ZoneProps {
   id: string;
   name: string;
   kind: ZoneKind;
-  /** hpai zones are a Point plus a radius. */
+  /** Control zones (hpai) are a center point plus a radius. */
   radiusKm?: number;
 }
 
@@ -21,7 +21,7 @@ export const ZONE_LABELS: Record<ZoneKind, string> = {
   sanctuary: "Nesting sanctuaries",
 };
 
-/** The live zones as GeoJSON features (for d3 and Cesium), in a stable order. */
+/** The live zones as map shapes (GeoJSON, for d3 and Cesium), in a fixed order. */
 export function zonesFrom(records: Iterable<ZoneRecord>): Zone[] {
   return [...records].filter((z) => z.kind in ZONE_LABELS)
     .sort((a, b) => a.kind.localeCompare(b.kind) || a.createdAtMs - b.createdAtMs
@@ -37,9 +37,9 @@ export function zonesFrom(records: Iterable<ZoneRecord>): Zone[] {
 }
 
 /**
- * d3's spherical geometry reads a polygon's ring direction: the wrong way round means "the whole
- * Earth except this area". Generated zones can come either way round, so if a polygon covers more
- * than half the sphere, reverse its rings.
+ * d3 works out a shape's inside from the direction its outline runs: the wrong way round means "the
+ * whole Earth except this area". Generated zones can run either way, so if a shape covers more than
+ * half the globe, reverse it.
  */
 function fixWinding(z: Zone): Zone {
   if (z.geometry.type !== "Polygon" || geoArea(z) <= 2 * Math.PI) return z;
@@ -49,7 +49,7 @@ function fixWinding(z: Zone): Zone {
 
 const EARTH_KM = 6371;
 
-/** True if the point [lon, lat] is inside the zone. */
+/** True if the point [longitude, latitude] is inside the zone. */
 export function zoneContains(z: Zone, lon: number, lat: number): boolean {
   if (z.geometry.type === "Point") {
     const [zl, za] = z.geometry.coordinates;
@@ -58,7 +58,7 @@ export function zoneContains(z: Zone, lon: number, lat: number): boolean {
   return geoContains(z, [lon, lat]);
 }
 
-/** Sightings inside each zone (by hexagon center), for whatever cells are on the map now. */
+/** Sightings inside each zone (by hexagon center), for whatever hexagons are on the map now. */
 export function zoneCounts(zones: Zone[], cells: { cell: string; sightings: number }[]): number[] {
   const counts = zones.map(() => 0);
   for (const c of cells) {

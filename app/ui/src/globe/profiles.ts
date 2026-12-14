@@ -1,8 +1,8 @@
 import type { Profile } from "./globeTypes";
 
-// Detail profiles. "low" is for software WebGL (no GPU): every pixel costs CPU, so draw fewer of
-// them, fewer and simpler shapes, and redraw less often. The scene only renders when data changes
-// (requestRenderMode) in both profiles, so an idle globe costs nothing.
+// The detail levels. "low" is for computers without a graphics card, where the browser draws WebGL
+// on the CPU and every pixel costs: so draw fewer pixels and simpler shapes, and redraw less often.
+// Both levels only redraw when the data changes, so a still globe costs nothing.
 export const PROFILES: Record<"low" | "full", Profile> = {
   low: { name: "low", resolutionScale: 0.6, hexRes: 3, maxHexes: 1500, trackPoints: 40,
     rebuildMs: 4000, oit: false, labels: false },

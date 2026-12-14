@@ -3,13 +3,13 @@ import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { cellToBoundary } from "h3-js";
 import { feature, merge, mesh } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
-// Public-domain US Census boundaries, bundled into the build: no tile server, works offline.
+// Public-domain US Census state outlines, built into the page: no map server needed, works offline.
 import usTopology from "us-atlas/states-10m.json";
 
-// The 2D map's projection (Albers, fitted to the lower 48) and its precomputed SVG paths.
+// The 2D map's projection (an equal-area view fitted to the lower 48) and its ready-made outlines.
 export const WIDTH = 960;
 export const HEIGHT = 600;
-// FIPS codes outside the continental US: Alaska, Hawaii, Puerto Rico and territories.
+// State codes outside the lower 48: Alaska, Hawaii, Puerto Rico and the territories.
 const NOT_CONTINENTAL = new Set(["02", "15", "60", "66", "69", "72", "78"]);
 
 const topo = usTopology as unknown as Topology<{ states: GeometryCollection }>;
@@ -27,7 +27,7 @@ export const statesPath = path(statesFc) ?? "";
 export const outlinePath = path(outline as unknown as Feature) ?? "";
 export const bordersPath = path(borders as unknown as Feature) ?? "";
 
-/** Hexagon outlines are expensive to project; each cell is projected once and cached. */
+/** Working out a hexagon's outline is slow, so each one is worked out once and remembered. */
 const hexCache = new Map<string, string>();
 export function hexPath(cell: string): string {
   let d = hexCache.get(cell);

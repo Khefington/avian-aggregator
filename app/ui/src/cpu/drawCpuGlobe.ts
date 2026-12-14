@@ -11,6 +11,7 @@ import { fixArc, routeArc } from "../globe/trackArcs";
 import { radarColor, type RadarStep } from "../map/radar";
 import { type CpuView, facing, lifted } from "./cpuProjection";
 
+/** Everything the CPU globe draws. */
 export interface CpuScene {
   hexes: CellAggregate[];
   steps: RadarStep[];
@@ -29,7 +30,10 @@ function baseMap() {
   return base;
 }
 
-/** Draws the whole globe on a 2D canvas, back to front. Returns the number of hexagons drawn. */
+/**
+ * Draws the whole globe on a plain canvas, from the ground up. Returns how many hexagons were
+ * drawn.
+ */
 export function drawCpuGlobe(ctx: CanvasRenderingContext2D, p: GeoProjection, view: CpuView,
   w: number, h: number, scene: CpuScene): number {
   const path = geoPath(p, ctx);
@@ -91,7 +95,10 @@ export function drawCpuGlobe(ctx: CanvasRenderingContext2D, p: GeoProjection, vi
   return drawn;
 }
 
-/** Dashed predicted routes, solid progress over them, and a dot where each bird is now. */
+/**
+ * Dashed planned routes, solid lines over them for the distance flown, and a dot where each bird is
+ * now.
+ */
 function drawTracks(ctx: CanvasRenderingContext2D, p: GeoProjection, view: CpuView, scene: CpuScene) {
   const line = (pts: [number, number, number][]) => {
     ctx.beginPath();

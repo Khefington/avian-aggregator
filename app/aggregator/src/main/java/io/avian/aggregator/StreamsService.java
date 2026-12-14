@@ -16,7 +16,7 @@ import org.apache.kafka.streams.errors.StreamsUncaughtExceptionHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Owns the KafkaStreams instance and ties it to Dropwizard's lifecycle. */
+/** Starts and stops the Kafka Streams counting engine together with the rest of the service. */
 public final class StreamsService implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(StreamsService.class);
 
@@ -36,20 +36,22 @@ public final class StreamsService implements Managed {
     properties.put(StreamsConfig.NUM_STREAM_THREADS_CONFIG, cfg.getStreamThreads());
     properties.put(StreamsConfig.COMMIT_INTERVAL_MS_CONFIG, cfg.getCommitIntervalMs());
     properties.put(StreamsConfig.STATE_DIR_CONFIG, cfg.getStateDir());
-    // One bounded, shared RocksDB cache per process (see BoundedRocksDb): predictable native memory.
+    // one fixed-size storage cache for the whole aggregator (see BoundedRocksDb)
     properties.put(StreamsConfig.ROCKSDB_CONFIG_SETTER_CLASS_CONFIG, BoundedRocksDb.class.getName());
-    // The cache coalesces changelog writes per key between EOS commits; output is still per record.
+    // collect repeated updates to a key between commits and save them once
     properties.put(StreamsConfig.STATESTORE_CACHE_MAX_BYTES_CONFIG, 8L * 1024 * 1024);
-    // a malformed record must not halt counting
+    // skip a report that can't be read instead of stopping all counting
     properties.put(StreamsConfig.DESERIALIZATION_EXCEPTION_HANDLER_CLASS_CONFIG,
         LogAndContinueExceptionHandler.class.getName());
     properties.put(StreamsConfig.consumerPrefix(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG), "earliest");
-    // Detect a dead replica in ~10 s instead of the 45 s default, so failover fits the demo budget.
+    // Notice a stopped aggregator in about 10 s instead of the default 45 s, so another takes over
+    // quickly.
     properties.put(StreamsConfig.consumerPrefix(ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG), 10_000);
     properties.put(StreamsConfig.consumerPrefix(ConsumerConfig.HEARTBEAT_INTERVAL_MS_CONFIG), 2_000);
     properties.put(StreamsConfig.producerPrefix(ProducerConfig.LINGER_MS_CONFIG), 5);
     properties.put(StreamsConfig.producerPrefix(ProducerConfig.COMPRESSION_TYPE_CONFIG), "lz4");
-    // Internal changelog topics inherit min ISR so a single broker loss can't lose state.
+    // The aggregator's own backup topics need the same number of in-sync brokers, so losing one
+    // broker loses no totals.
     properties.put(StreamsConfig.topicPrefix("min.insync.replicas"),
         String.valueOf(cfg.getKafka().getMinInsyncReplicas()));
     properties.putAll(cfg.getKafka().getClientOverrides());
@@ -85,7 +87,10 @@ public final class StreamsService implements Managed {
     return streams == null ? KafkaStreams.State.CREATED : streams.state();
   }
 
-  /** Raw-topic partitions this replica is actively counting. Shows the scale-out split. */
+  /**
+   * The lanes this aggregator copy is counting right now. Shows how the work is split between
+   * copies.
+   */
   public List<Integer> activePartitions() {
     TreeSet<Integer> parts = new TreeSet<>();
     if (streams != null) {

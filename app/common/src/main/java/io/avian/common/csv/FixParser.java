@@ -8,10 +8,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Turns a telemetry CSV row into a Fix msg or a rejection reason.
- *
- * Required columns: tag_id, species, latitude, longitude, timestamp. 
- * Fixes may be anywhere on Earth: tagged birds leave the US.
+ * Reads one row of a GPS telemetry CSV file and turns it into a fix (a tagged bird's position at a
+ * moment), or explains why the row was rejected. Required columns: tag_id, species, latitude,
+ * longitude, timestamp. A fix may be anywhere on Earth, because tagged birds leave the US.
  */
 public final class FixParser {
   public static final List<String> REQUIRED =

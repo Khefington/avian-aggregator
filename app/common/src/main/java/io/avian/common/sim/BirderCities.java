@@ -5,7 +5,10 @@ import java.util.List;
 /** Where the simulated birders live. */
 public final class BirderCities {
 
-  /** Where birders live: weights roughly follow metro population. */
+  /**
+   * Cities with a weight that roughly follows their population, so bigger cities send out more
+   * checklists.
+   */
   public static final List<BirderCity> CITIES = List.of(
       new BirderCity(40.71, -74.00, 10), new BirderCity(34.05, -118.24, 9), new BirderCity(41.88, -87.63, 7),
       new BirderCity(29.76, -95.37, 6), new BirderCity(33.45, -112.07, 5), new BirderCity(39.95, -75.17, 5),

@@ -5,15 +5,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One tagged bird's path: its fixes in time order, its predicted route (if published) and the
- * total number of fixes counted (the exactly-once check: it must equal what was sent).
+ * One tagged bird's track: its GPS fixes in time order, its planned route (if one was sent) and how
+ * many fixes were counted. The count is the exactly-once check: it must equal how many were sent.
  *
- * <p>At most {@link #MAX_POINTS} points are kept. The newest {@link #NEWEST_KEPT} stay at full
- * detail and older ones are thinned (every other one dropped, never the first), so a long leg
- * still draws from where it started to where the bird is now.
+ * At most MAX_POINTS points are kept. The newest NEWEST_KEPT stay at full detail and older ones are
+ * thinned (every other one is dropped, but never the first), so a long leg still draws from where
+ * the bird started to where it is now.
  *
- * @param points {@code [lon, lat, fixedAtMs]} per fix; coordinates rounded to 4 decimals (~10 m)
- * @param plan the current leg's predicted route, or null
+ * @param points one [longitude, latitude, time in ms] per fix; positions rounded to about 10 m
+ * @param plan the current leg's planned route, or null
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record Track(String tagId, String species, long fixes, List<double[]> points,
@@ -31,9 +31,9 @@ public record Track(String tagId, String species, long fixes, List<double[]> poi
   }
 
   /**
-   * Adds a fix in time order (late fixes are inserted, not appended), thinning old points. A fix
-   * from before the current route's start is counted but not drawn: the line belongs to this leg,
-   * whatever order the route and a late fix of the previous leg arrive in.
+   * Adds a fix in time order (a late one is put in its place, not at the end) and thins old points.
+   * A fix from before the current route started is counted but not drawn: the line belongs to this
+   * leg, whichever order the route and a late fix arrive in.
    */
   public Track plus(Fix f) {
     double[] p = point(f);
@@ -50,8 +50,10 @@ public record Track(String tagId, String species, long fixes, List<double[]> poi
     return new Track(tagId, species, fixes + 1, thin(next), plan);
   }
 
-  /** Starts a new leg: the new route, and only the fixes from its start on (a republished route
-   *  for the same leg keeps them all). */
+  /**
+   * Starts a new leg: the new route, and only the fixes from its start on. The same route sent
+   * again keeps all fixes.
+   */
   public Track withPlan(RoutePlan next) {
     List<double[]> kept = points.stream().filter(p -> p[2] >= next.startMs()).toList();
     return new Track(tagId, next.species(), fixes, kept, next);

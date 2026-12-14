@@ -10,15 +10,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One tick's worth of generated data. Routes are sent before fixes, so a leg's route is always in
- * the log before the leg's first fix.
+ * One step's worth of simulated reports. Routes are sent before fixes, so a leg's route always
+ * arrives before the leg's first fix.
  *
- * @param sightingChecklist the checklist id of each sighting, by index
+ * @param sightingChecklist which checklist each sighting belongs to, in the same order
  */
 record ScenarioBatch(List<SightingRow> sightings, List<String> sightingChecklist,
     List<ChecklistRow> checklists, List<FixRow> fixes, List<RoutePlan> routes, List<Zone> zones) {
 
-  /** Only routes and zones (republished after a Clear). */
+  /** Only routes and zones (sent again after a Clear). */
   static ScenarioBatch of(List<RoutePlan> routes, List<Zone> zones) {
     return new ScenarioBatch(List.of(), List.of(), List.of(), List.of(), routes, zones);
   }
@@ -30,7 +30,7 @@ record ScenarioBatch(List<SightingRow> sightings, List<String> sightingChecklist
     return new ScenarioBatch(sightings, sightingChecklist, checklists, fixes, routes, more);
   }
 
-  /** Adds everything in this batch to an oracle, in the order it is sent. */
+  /** Adds everything in this batch to an answer key, in the order it is sent. */
   void recordInto(ExpectedCounts oracle) {
     routes.forEach(oracle::addRoute);
     zones.forEach(oracle::addZone);
@@ -39,12 +39,12 @@ record ScenarioBatch(List<SightingRow> sightings, List<String> sightingChecklist
     fixes.forEach(oracle::addFix);
   }
 
-  /** Anything for the inbox files (FILES mode): sightings, checklists or fixes. */
+  /** True if there is anything for the inbox files (FILES mode): sightings, checklists or fixes. */
   boolean hasFileData() {
     return !sightings.isEmpty() || !checklists.isEmpty() || !fixes.isEmpty();
   }
 
-  /** Anything that goes to Kafka directly in either mode: routes or zones. */
+  /** True if there are routes or zones, which go straight to Kafka in either mode. */
   boolean hasRoutesOrZones() {
     return !routes.isEmpty() || !zones.isEmpty();
   }

@@ -4,7 +4,7 @@ import { useCesium } from "./cesiumContext";
 import type { GlobeProps, Profile } from "./globeTypes";
 import type { RendererInfo } from "./renderer";
 
-/** Reports the renderer, profile and how long the last frame took to draw. */
+/** Reports which renderer and detail level are in use, and how long the last frame took to draw. */
 export function FrameMeter({ renderer, profile, hexes, tracks, onInfo }: { renderer: RendererInfo;
   profile: Profile; hexes: number; tracks: number; onInfo: GlobeProps["onInfo"] }) {
   const { scene } = useCesium();

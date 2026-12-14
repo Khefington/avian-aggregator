@@ -26,13 +26,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Turns files in the inbox into Kafka records, exactly once.
- *
- * Per source, new files land in configured directory. A replica claims
- * one with an atomic rename. Only one replica can win. FileProcessor then commits it
- * chunk by chunk, each chunk in one transaction with its ledger record, so after a crash the file
- * resumes where the ledger says. Finished files go to processed, unreadable ones to
- * failed, rejected lines to rejects.
+ * Turns inbox files into Kafka messages, exactly once. A copy of the service takes a file by
+ * renaming it, which only one copy can win. FileProcessor then sends it in batches, each with a
+ * ledger note, so after a crash the file carries on where the ledger says. Finished files go to
+ * processed/, unreadable ones to failed/, and rejected lines are listed in rejects/.
  */
 public final class FileIngester implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(FileIngester.class);
@@ -40,7 +37,7 @@ public final class FileIngester implements Managed {
   private final IngestConfiguration cfg;
   private final IngestStats stats;
   private final List<InboxSource> sources = new ArrayList<>();
-  /** Input files seen waiting at the last scan, per source (inbox, not yet claimed). */
+  /** Files seen waiting in each inbox folder at the last look (not yet taken). */
   private final Map<String, Integer> waiting = new ConcurrentHashMap<>();
 
   private IngestProducer producer;
@@ -59,7 +56,7 @@ public final class FileIngester implements Managed {
     }
   }
 
-  /** Files waiting in each source's inbox at the last scan: the FILES-mode part of the backlog. */
+  /** Files waiting in each inbox folder at the last look: the FILES-mode part of the backlog. */
   public Map<String, Integer> waitingFiles() {
     return Map.copyOf(waiting);
   }
@@ -72,18 +69,18 @@ public final class FileIngester implements Managed {
     return resets == null ? 0 : resets.handledResetId();
   }
 
-  /** Every reset this ingester has seen, in log order. */
+  /** Every Clear this service has seen, oldest first. */
   public ResetChain resetChain() {
     return control == null ? ResetChain.empty() : control.chain();
   }
 
-  /** True once this ingester has seen the given reset on the control topic. */
+  /** True once this service has seen this Clear. */
   public boolean knowsReset(long resetId) {
     return control != null
         && control.chain().markers().stream().anyMatch(m -> m.resetId() == resetId);
   }
 
-  /** Latest committed reset (0 if none); what new data must be stamped with. */
+  /** The latest Clear (0 if none): the round new reports are stamped with. */
   public long currentResetId() {
     return control == null ? 0 : control.currentResetId();
   }
@@ -132,14 +129,14 @@ public final class FileIngester implements Managed {
       resets.handleIfNeeded();
       for (InboxSource s : sources) {
         for (Path claimed : InboxFiles.list(s.processing())) {
-          processor.process(s, claimed); // resume anything claimed before a restart
+          processor.process(s, claimed); // carry on with anything taken before a restart
         }
         claimNew(s);
       }
       stats.lastError.set(null);
     } catch (ProducerFencedException | OutOfOrderSequenceException | AuthorizationException e) {
-      // Unrecoverable for this producer: another live replica has our transactional.id, or we lost
-      // sequence state. Stop and let the health check fail so the orchestrator restarts us.
+      // Can't recover: another live copy is using our transaction name. Stop, so the health check
+      // fails and Swarm restarts this copy.
       fatal = true;
       stats.lastError.set("FATAL " + e);
       LOG.error("Fatal producer error; ingester stopped, health check will fail", e);
@@ -159,13 +156,13 @@ public final class FileIngester implements Managed {
     for (Path file : candidates) {
       long handled = resets.handledResetId();
       if (control.currentResetId() != handled) {
-        return; // a reset arrived mid-scan; handle it on the next poll before claiming more
+        return; // a Clear arrived during the look: handle it first, before taking more files
       }
       Path target = s.processing().resolve(ClaimName.create(handled, file));
       try {
         Files.move(file, target, StandardCopyOption.ATOMIC_MOVE);
       } catch (NoSuchFileException e) {
-        continue; // another replica claimed it first
+        continue; // another copy took it first
       } catch (AtomicMoveNotSupportedException e) {
         throw new IllegalStateException("Inbox and processing dirs must be on one filesystem", e);
       }

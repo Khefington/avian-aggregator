@@ -19,8 +19,8 @@ import type { Profile } from "./globeTypes";
 import { mergeHexes } from "./mergeHexes";
 
 /**
- * Every hexagon in one Primitive (one draw call), rebuilt at most once per profile.rebuildMs.
- * Built synchronously, so no web worker is needed for it.
+ * All hexagons as one shape (drawn in one go), rebuilt at most once per profile.rebuildMs. Built on
+ * the spot, so it needs no background worker.
  */
 export function HexLayer({ hexes, steps, metric, profile, visible, onDrawn }: { hexes: CellAggregate[];
   steps: RadarStep[]; metric: Metric; profile: Profile; visible: boolean;
@@ -49,7 +49,8 @@ export function HexLayer({ hexes, steps, metric, profile, visible, onDrawn }: { 
           geometry: new PolygonGeometry({
             polygonHierarchy: new PolygonHierarchy(Cartesian3.fromDegreesArray(ring)),
             height: HEX_HEIGHT,
-            granularity: Math.PI / 18, // hexagons are small: no need to subdivide them
+            // hexagons are small: no need to split them into smaller pieces
+            granularity: Math.PI / 18,
             vertexFormat: PerInstanceColorAppearance.FLAT_VERTEX_FORMAT,
           }),
           attributes: {
@@ -81,7 +82,7 @@ export function HexLayer({ hexes, steps, metric, profile, visible, onDrawn }: { 
       build();
       return;
     }
-    // Throttle: rebuild now if the last build was long enough ago, otherwise once the interval ends.
+    // Rebuild now if the last build was long enough ago, otherwise when the interval ends.
     const wait = Math.max(0, profile.rebuildMs - (performance.now() - lastBuild.current));
     if (timer.current === null) timer.current = window.setTimeout(build, wait);
   }, [scene, hexes, steps, metric, profile]);

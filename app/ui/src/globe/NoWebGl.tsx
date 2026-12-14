@@ -1,4 +1,7 @@
-/** Shown instead of the globe when the browser has no WebGL at all, with how to get it. */
+/**
+ * Shown instead of the globe when the browser has no WebGL at all, with how to turn it on, or the
+ * option to draw the globe on the CPU.
+ */
 export function NoWebGl({ onUseCpu }: { onUseCpu?: () => void }) {
   return (
     <div className="globe-message" role="alert">

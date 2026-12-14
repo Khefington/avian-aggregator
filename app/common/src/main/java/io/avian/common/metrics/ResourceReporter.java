@@ -19,9 +19,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Publishes this service's {@link ResourceSample} to {@code avian.metrics} every two seconds,
- * keyed by service and instance. A plain (not transactional) producer: a lost or repeated sample
- * only means the top bar shows the previous one a moment longer.
+ * Sends this service's CPU and memory figures to avian.metrics every 2 seconds, keyed by service
+ * and copy. Not sent in a transaction: if a sample is lost or sent twice, the top bar just shows
+ * the previous figure a little longer.
  */
 public final class ResourceReporter implements AutoCloseable {
   private static final Logger LOG = LoggerFactory.getLogger(ResourceReporter.class);
@@ -35,8 +35,9 @@ public final class ResourceReporter implements AutoCloseable {
   private KafkaProducer<String, byte[]> producer;
 
   /**
-   * @param instance which replica; null uses the host name (a container's id in Swarm) and the
-   *     process id, so two replicas on one development machine stay apart
+   * @param instance which copy of the service this is; null means use the machine name (the
+   *   container id under Swarm) plus the process id, so two copies on one development machine stay
+   *   apart
    */
   public ResourceReporter(KafkaSettings kafka, String service, String instance) {
     String inst = instance == null || instance.isBlank()
@@ -55,7 +56,7 @@ public final class ResourceReporter implements AutoCloseable {
     p.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class.getName());
     p.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class.getName());
     producer = new KafkaProducer<>(kafka.withOverrides(p));
-    sampler.sample(); // the baseline the first CPU figure is measured from
+    sampler.sample(); // take a first reading so the next one can measure CPU use since now
     exec = Executors.newSingleThreadScheduledExecutor(r -> {
       Thread t = new Thread(r, "resource-reporter");
       t.setDaemon(true);

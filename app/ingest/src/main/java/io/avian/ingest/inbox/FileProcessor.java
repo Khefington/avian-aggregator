@@ -16,9 +16,9 @@ import java.util.Set;
 import org.apache.kafka.common.KafkaException;
 
 /**
- * Sends one claimed file to Kafka in chunks. Each chunk is one transaction that also carries a
- * ledger record ("lines 1..N of claim X are done"), so after a crash the file resumes exactly where
- * the last commit ended.
+ * Sends one taken file to Kafka in batches. Each batch is one transaction that also carries a
+ * ledger note ("lines 1 to N of file X are done"), so after a crash the file carries on exactly
+ * where the last batch ended.
  */
 final class FileProcessor {
   private final IngestConfiguration cfg;
@@ -58,7 +58,8 @@ final class FileProcessor {
 
     LedgerEntry progress = ledger.get(claimId).orElse(null);
     if (progress != null && progress.complete()) {
-      outcomes.finish(s, claimed, original, progress, 0); // crashed after commit, before the move
+      // crashed after the last batch was sent but before the file was moved
+      outcomes.finish(s, claimed, original, progress, 0);
       return;
     }
 
@@ -90,13 +91,15 @@ final class FileProcessor {
         System.currentTimeMillis() - started);
   }
 
-  /** One transaction: up to chunkSize rows plus the ledger entry saying how far the file got. */
+  /**
+   * One transaction: up to chunkSize rows, plus the ledger note saying how far the file has got.
+   */
   private LedgerEntry sendChunk(InboxSource s, CsvReader reader, String claimId, long gen,
       String original, LedgerEntry before) throws IOException {
     long committed = before == null ? 0 : before.linesCommitted();
     long accepted = before == null ? 0 : before.accepted();
     long rejected = before == null ? 0 : before.rejected();
-    // null: every row counts. Otherwise only these species' rows (a Clear retained them).
+    // null: every row counts. Otherwise only rows of these species count (a Clear kept them).
     Set<String> only = gen == control.currentResetId() ? null : resets.surviving(gen);
     if (only != null && (only.isEmpty() || !s.handler().perSpecies())) {
       throw new ResetDuringFile();
@@ -112,7 +115,7 @@ final class FileProcessor {
         n++;
         MappedRow mapped = s.handler().map(row, claimId, gen);
         if (mapped.accepted() && only != null && !only.contains(mapped.species())) {
-          dropped++; // a Clear since this file was claimed didn't keep this species
+          dropped++; // a Clear since this file was taken didn't keep this species
         } else if (mapped.accepted()) {
           producer.send(mapped.record());
           accepted++;

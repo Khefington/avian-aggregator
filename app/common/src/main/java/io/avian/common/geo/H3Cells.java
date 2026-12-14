@@ -5,11 +5,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 
 /**
- * Snaps a latitude/longitude to an H3 hexagon. Aggregating raw coordinates would give one bucket per
- * sighting; hexagons give a stable grid where counts add up into a heat map.
- *
- * 4 cells average about 1,770 km^2 (edge about 22 km), roughly 4,500 cells across the
- * continental US
+ * Finds the map hexagon (H3 cell) a latitude and longitude falls in. Counting by exact coordinates
+ * would give every sighting its own spot; a fixed grid of hexagons lets sightings add up into a
+ * heat map. At the size used here, a hexagon covers about 1,770 square km (about 22 km per side),
+ * roughly 4,500 hexagons across the lower 48 states.
  */
 public final class H3Cells {
   private static final H3Core H3 = load();

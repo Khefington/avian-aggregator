@@ -26,7 +26,10 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** Every kind of record the services write must validate against the schema registered for it. */
+/**
+ * Checks that every kind of message the services send matches the format (schema) registered for
+ * its topic.
+ */
 class SchemaContractsTest {
   private static final JsonSchemaFactory FACTORY =
       JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V7);
@@ -90,7 +93,8 @@ class SchemaContractsTest {
 
   @Test
   void theSchemasCatchABrokenRecord() {
-    // The contract is not vacuous: a sighting with an impossible latitude and no count is refused.
+    // The formats really check something: a sighting with an impossible latitude and no count is
+    // refused.
     JsonNode bad = JsonSerde.MAPPER.createObjectNode().put("type", "SIGHTING").put("resetGen", 0)
         .set("sighting", JsonSerde.MAPPER.createObjectNode().put("species", "Mallard")
             .put("latitude", 123).put("longitude", -100).put("cell", "84a"));

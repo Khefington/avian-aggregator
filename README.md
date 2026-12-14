@@ -48,6 +48,7 @@ Ansible (ansible-core 2.16).
 6. [Developing](#developing)
 7. [Configuration reference](#configuration-reference)
 8. [Limits and next steps](#limits-and-next-steps)
+9. [Glossary](#glossary): the words the code comments use
 
 ---
 
@@ -1142,3 +1143,38 @@ settings and the optional services go into `/opt/avian/stack.extra.yml`.
   Strimzi), `INSTANCE_ID` from the pod ordinal, views as a Deployment.
 - **Kafka 4.4.0** was released on 2026-10-06. This uses the mature 4.3 line (4.3.2); moving up is a
   one-line change in `pom.xml` and the defaults.
+
+## Glossary
+
+The code comments use these words in these senses.
+
+- **Report**: one message coming in: a sighting, a birding checklist (effort), a GPS fix from a
+  tagged bird, a planned route, or a zone.
+- **Topic**: a named stream of messages in Kafka, like `avian.sightings.raw`. Raw topics hold
+  reports as they arrive; aggregate (`.agg`) topics hold the current totals.
+- **Lane (partition)**: Kafka splits each topic into 12 lanes so several copies of a service can
+  work side by side. Every report with the same key (the same hexagon, bird or zone) always goes
+  down the same lane, so it is always handled by the same worker, in order.
+- **Cell / hexagon**: one tile of the map grid (H3). A sighting is counted in the hexagon that
+  contains it.
+- **Clear (reset)**: wiping the shared map. A Clear marker is written into every lane of every
+  raw topic; each lane wipes its totals when the marker reaches it.
+- **Round (generation)**: the period between two Clears. Every report is stamped with the round it
+  was sent in, so a report from before a Clear can be recognised and thrown away even if it
+  arrives late.
+- **Kept species (retained)**: species a Clear was told to keep; their totals carry into the new
+  round instead of being wiped.
+- **Tombstone**: an empty message for a key. It tells everything reading the topic that the key is
+  gone, and lets Kafka delete the key's old messages.
+- **Exactly once**: every report changes the totals exactly once, even if a service crashes and
+  re-reads its input. Kafka does this with transactions: the reading, the counting and the writing
+  are committed together or not at all.
+- **Aggregator**: the service that does the counting. **View**: the service that serves the web
+  page and pushes changes to every open browser. **Ingest**: the service that reads the inbox
+  folder and runs the scenario player.
+- **Snapshot / diff**: what the view sends a browser: the whole current state when it connects
+  (snapshot), then only what changed, a few times a second (diffs).
+- **Oracle / expected counts**: the scenario player's own record of exactly what it sent, used by
+  the tests to check the totals on screen.
+- **Ledger**: the ingest service's record of which inbox files it has already read, written in the
+  same transaction as their reports, so a file is never read twice.

@@ -14,26 +14,27 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The browsers connected to {@code /api/stream}: sending them events, keeping them alive with
- * pings, and counting drops. A client that fails a send is closed and removed once.
+ * The browsers connected to /api/stream: sends them updates, keeps the connection alive with pings,
+ * and counts dropped connections. A browser whose send fails is closed and removed once.
  */
 final class StreamClients {
   private static final Logger LOG = LoggerFactory.getLogger(LiveUpdates.class);
 
   private final Set<SseEventSink> sinks = ConcurrentHashMap.newKeySet();
   private volatile Sse sse;
-  // Stream health, in /api/stats: a browser that keeps reconnecting shows up here with a reason.
+  // Stream health, shown in /api/stats: a browser that keeps reconnecting shows up here with a
+  // reason.
   private final AtomicLong connects = new AtomicLong();
   private final AtomicLong drops = new AtomicLong();
   private volatile String lastDropReason;
   private volatile long lastDropAtMs;
 
-  /** Sends the first event (with the SSE retry hint) and starts broadcasting to the client. */
+  /** Sends the first update (with the reconnect delay) and starts sending to the browser. */
   void add(SseEventSink sink, Sse sse, String firstEventName, Object firstPayload) {
     this.sse = sse;
     connects.incrementAndGet();
-    // reconnectDelay sets the SSE "retry:" field: after a drop, browsers wait 2 s, not ~3 s
-    // of browser default, and never hammer the server.
+    // Tells browsers to wait 2 seconds before reconnecting after a drop, instead of their default
+    // of about 3, so they never flood the server.
     sendEvent(sink, sse.newEventBuilder().name(firstEventName).reconnectDelay(2000)
         .data(json(firstPayload)).build());
   }
@@ -68,7 +69,9 @@ final class StreamClients {
     sendEvent(sink, sse.newEventBuilder().name(name).data(json(payload)).build());
   }
 
-  /** An SSE comment line to every client, so proxies don't time the stream out. */
+  /**
+   * Sends an empty "ping" line to every browser, so nothing in between closes an idle connection.
+   */
   void heartbeat() {
     Sse s = sse;
     if (s == null) {
@@ -114,7 +117,7 @@ final class StreamClients {
   }
 
   private void dropped(SseEventSink sink, String reason) {
-    if (sinks.remove(sink)) { // count each client once
+    if (sinks.remove(sink)) { // count each browser once
       drops.incrementAndGet();
       lastDropAtMs = System.currentTimeMillis();
       lastDropReason = reason;

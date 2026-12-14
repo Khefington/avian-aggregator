@@ -11,8 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Turns changed keys into a {@link Diff}: each key's latest value, or a delete if it is gone.
- * Values are absolute, so a client that misses or repeats a diff still converges.
+ * Turns the keys that changed into a list of changes: each key's latest value, or "removed" if it
+ * is gone. Values are full totals, so a browser that misses or repeats an update still ends up
+ * right.
  */
 final class DiffBuilder {
   private final AggregateView view;

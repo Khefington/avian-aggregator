@@ -7,17 +7,17 @@ import java.util.Locale;
 import java.util.SplittableRandom;
 
 /**
- * Simulated GPS-tagged birds migrating along the four North American flyways, exaggerated for the
- * demo: every leg spans a whole flyway in big S-curves ({@link MigrationLeg}).
+ * Simulated GPS-tagged birds migrating along the four flyways, exaggerated for the demo: every leg
+ * runs the whole length of a flyway in big S-curves (see MigrationLeg).
  *
- * A tag's identity (species, flyway) depends only on its number, so TAG-0007 is the same bird in
- * every run. Each leg is a {@link RoutePlan}: with a fixed leg length (a scenario's duration) one
- * leg lasts the whole run; without (a run until stopped) each leg lasts a random 20 to 59 s, and
- * the next one heads back the other way from where it ended. A fix is the bird's place on its leg
- * at that moment, plus a few km of GPS jitter.
+ * A tag's species and flyway depend only on its number, so TAG-0007 is the same bird in every run.
+ * Each leg is a planned route. With a fixed leg length (a scenario's duration), one leg lasts the
+ * whole run. Without one (a run until stopped), each leg lasts a random 20 to 59 seconds and the
+ * next heads back the other way from where it ended. A fix is the bird's place on its leg at that
+ * moment, plus a few km of GPS wobble.
  */
 public final class TagModel {
-  /** Migratory species that wear tags here (all also in {@link SpeciesCatalog#SPECIES}). */
+  /** The migrating species that carry tags here (each is also in SpeciesCatalog). */
   static final List<String> TAGGED_SPECIES = List.of("Sandhill Crane", "Mallard", "Common Loon",
       "Snowy Egret", "Bald Eagle", "Red-tailed Hawk", "American Robin", "Painted Bunting");
 
@@ -27,12 +27,14 @@ public final class TagModel {
   private final List<RoutePlan> started = new ArrayList<>();
   private int next;
 
-  /** Legs of a random 20 to 59 s each. */
+  /** Legs of a random 20 to 59 seconds each. */
   public TagModel(long seed, int tagCount) {
     this(seed, tagCount, null);
   }
 
-  /** @param legMs every leg's length, or null for random 20 to 59 s legs */
+  /**
+   * @param legMs how long every leg lasts, or null for random 20 to 59 second legs
+   */
   public TagModel(long seed, int tagCount, Long legMs) {
     this.rnd = new SplittableRandom(seed ^ 0x5eed7a65L);
     this.legMs = legMs;
@@ -41,7 +43,7 @@ public final class TagModel {
     }
   }
 
-  /** Tag number i, the same in every run. */
+  /** Tag number i, the same bird in every run. */
   private static SimulatedTag tag(int i) {
     SplittableRandom r = new SplittableRandom(0x7a6L * 1_000_003L + i);
     SimulatedTag t = new SimulatedTag();
@@ -56,7 +58,7 @@ public final class TagModel {
     return tags.size();
   }
 
-  /** Starts every leg due by {@code nowMs}; returns the routes started since the last call. */
+  /** Starts every leg that is due by nowMs, and returns the routes started since the last call. */
   public List<RoutePlan> advance(long nowMs) {
     for (SimulatedTag t : tags) {
       ensureLeg(t, nowMs);
@@ -66,12 +68,12 @@ public final class TagModel {
     return out;
   }
 
-  /** Every tag's current route (republished after a Clear). */
+  /** Every tag's current route (sent again after a Clear). */
   public List<RoutePlan> currentPlans() {
     return tags.stream().filter(t -> t.plan != null).map(t -> t.plan).toList();
   }
 
-  /** The next fix, round-robin over the tags: where that tag is on its leg at {@code nowMs}. */
+  /** The next fix, taking each tag in turn: where that tag is on its leg at nowMs. */
   public FixRow nextFix(long nowMs) {
     SimulatedTag t = tags.get(next);
     next = (next + 1) % tags.size();
@@ -85,7 +87,7 @@ public final class TagModel {
 
   private void ensureLeg(SimulatedTag t, long nowMs) {
     if (t.plan != null && (legMs != null || nowMs < t.plan.endMs())) {
-      return; // a fixed-length leg lasts the whole run; the bird then rests at its end
+      return; // a fixed-length leg lasts the whole run; afterwards the bird rests at its end
     }
     long start = t.plan == null ? nowMs : t.plan.endMs();
     if (t.plan != null) {
@@ -95,7 +97,7 @@ public final class TagModel {
     t.plan = new RoutePlan(t.id, t.species, start, start + length,
         MigrationLeg.path(t.flyway, t.northbound, rnd));
     if (nowMs >= t.plan.endMs()) {
-      ensureLeg(t, nowMs); // a long gap (e.g. a paused generator): skip ahead
+      ensureLeg(t, nowMs); // a long gap (for example the player was paused): jump ahead
       return;
     }
     started.add(t.plan);

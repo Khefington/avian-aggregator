@@ -26,12 +26,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Keeps the latest {@link ResourceSample} of every service from {@code avian.metrics} and, every
- * two seconds, hands a {@link ResourceSummary} to the browsers.
+ * Keeps the latest CPU/memory sample from every service (read from avian.metrics) and every 2
+ * seconds sends a summary to the browsers.
  */
 public final class ResourceView implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(ResourceView.class);
-  /** Older samples are from services that stopped: leave them out. */
+  /** Older samples are from services that have stopped, so they are left out. */
   static final long STALE_MS = 10_000;
 
   private final ViewConfiguration cfg;
@@ -74,7 +74,7 @@ public final class ResourceView implements Managed {
     }
   }
 
-  /** The services' and machines' current totals. */
+  /** The current totals for the services and their machines. */
   public ResourceSummary summary(long nowMs) {
     return ResourceTotals.of(nowMs, latest.values().stream()
         .filter(s -> s.atMs() >= nowMs - STALE_MS)
@@ -103,7 +103,7 @@ public final class ResourceView implements Managed {
         }
       }
     } catch (WakeupException e) {
-      // shutting down
+      // the program is shutting down
     } catch (RuntimeException e) {
       LOG.warn("Resource consumer stopped; the top bar's CPU and memory won't update", e);
     } finally {

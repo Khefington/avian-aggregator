@@ -9,7 +9,9 @@ import java.util.Map;
 import org.duckdb.DuckDBAppender;
 import org.duckdb.DuckDBConnection;
 
-/** Writes summed batches into the history database (one transaction each) and prunes old data. */
+/**
+ * Saves added-up batches into the history database (one transaction each) and deletes old history.
+ */
 final class HistoryWriter {
   private final HistoryDatabase db;
 
@@ -17,7 +19,10 @@ final class HistoryWriter {
     this.db = db;
   }
 
-  /** Bucket deltas are added to what is stored; carries replace; a Clear keeps its earliest time. */
+  /**
+   * Tallies are added to what is stored; carried totals replace it; for a Clear the earliest time
+   * is kept.
+   */
   void write(HistoryBatch b) throws SQLException {
     synchronized (db.lock()) {
       Connection conn = db.connection();
@@ -95,7 +100,10 @@ final class HistoryWriter {
     }
   }
 
-  /** Drops buckets older than the cutoff; keeps the latest older Clear so lookups still work. */
+  /**
+   * Deletes slots older than the cutoff, but keeps the latest Clear before it so older lookups
+   * still work.
+   */
   void prune(long cutoff) throws SQLException {
     synchronized (db.lock()) {
       Connection conn = db.connection();

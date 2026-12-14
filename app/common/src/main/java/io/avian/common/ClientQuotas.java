@@ -9,15 +9,18 @@ import org.apache.kafka.common.quota.ClientQuotaEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Kafka default client quotas: the configurable network caps. */
+/**
+ * Applies the optional network speed limits that Kafka enforces on every program connecting to it.
+ */
 final class ClientQuotas {
   private static final Logger LOG = LoggerFactory.getLogger(ClientQuotas.class);
 
   private ClientQuotas() {}
 
   /**
-   * Network caps: default client quotas (every client id) for produce and fetch bytes per second.
-   * 0 removes the quota. Idempotent, so every service can apply it at startup.
+   * Sets the per-second limits for sending and receiving (bytes per second, per program). 0 removes
+   * a limit. Applying the same limits twice changes nothing, so every service can safely do it at
+   * startup.
    */
   static void apply(Admin admin, KafkaSettings settings)
       throws ExecutionException, InterruptedException {

@@ -4,7 +4,7 @@ import io.avian.common.model.CellCount;
 import io.avian.common.model.EffortCount;
 import java.util.Collection;
 
-/** Map-wide sums: sightings, birds, cell/species keys, checklists and minutes of effort. */
+/** Map-wide totals: sightings, birds, hexagon/species keys, checklists and minutes of effort. */
 public record Totals(long sightings, long birds, int keys, long checklists, long minutes) {
   public static Totals of(Collection<CellCount> cells, Collection<EffortCount> effort) {
     long s = 0;

@@ -4,7 +4,7 @@ import { hexName } from "../map/hexName";
 import { useCesium } from "./cesiumContext";
 import { trackText } from "./trackText";
 
-/** Click a hexagon, a track or a zone for a one-line description. */
+/** Click a hexagon, a track or a zone to see a one-line description of it. */
 export function Picker() {
   const { scene, cesiumWidget } = useCesium();
   const [info, setInfo] = useState<{ x: number; y: number; text: string } | null>(null);

@@ -19,12 +19,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Plays a simulated birding scenario at a chosen rate, in one of two ways:
- * KAFKA: straight into the raw topics, one transaction every 100 ms, stamped with the
- *       current reset generation.
- * FILES: one file per kind into the inbox every second, through the normal file path,
- * so its extra latency is visible next to KAFKA mode.
- * Routes and zones, which the player publishes itself, go to Kafka directly in both modes.
+ * Plays a simulated birding scenario at a chosen rate, in one of two ways. KAFKA: straight into the
+ * raw topics, one transaction every 100 ms. FILES: one file of each kind into the inbox every
+ * second, through the normal file route, so its extra delay can be compared with KAFKA mode. Routes
+ * and zones go straight to Kafka in both modes.
  */
 public final class ScenarioRunner implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(ScenarioRunner.class);
@@ -37,13 +35,19 @@ public final class ScenarioRunner implements Managed {
   private final ScheduledExecutorService exec =
       Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "scenario-runner"));
   private final AtomicLong sentFixes = new AtomicLong();
-  /** Sent per second over 5 s: the same window the view uses for "processed per second". */
+  /**
+   * Reports sent per second, averaged over 5 seconds, the same way the view measures "processed per
+   * second".
+   */
   private final RateWindow sentWindow = new RateWindow(5_000);
 
-  // Run state: touched only on the runner thread, except the volatile snapshot used by status().
+  // Run state: only changed by the runner's own thread (status() reads a separate copy).
   private ScheduledFuture<?> task;
   private ScenarioRun run;
-  /** The run ticks may publish for; cleared by stop so an in-flight tick can't revive a run. */
+  /**
+   * The run that may still send; cleared by stop, so a step already under way can't restart a
+   * stopped run.
+   */
   private volatile String activeRunId;
   private volatile ScenarioStatus status = ScenarioStatus.idle(null, null);
 
@@ -68,13 +72,13 @@ public final class ScenarioRunner implements Managed {
     autoReset.close();
   }
 
-  /** The sent rate is evaluated now, not at the last tick, so it decays when sending stalls. */
+  /** The sending rate is worked out now, not at the last step, so it drops when sending stalls. */
   public ScenarioStatus status() {
     ScenarioStatus s = status;
     return s.running() ? s.withSentPerSecond(Math.round(sentWindow.perSecond())) : s;
   }
 
-  /** What the map must show once this run's data is all processed (see {@link ScenarioOracle}). */
+  /** What the map must show once this run's reports are all counted (see ScenarioOracle). */
   public Map<String, Object> expected() {
     return oracle.expected(autoReset.resetId(), autoReset.retain(), status.running());
   }
@@ -84,7 +88,7 @@ public final class ScenarioRunner implements Managed {
     return sentFixes.get();
   }
 
-  /** Sighting files written (by FILES mode or anyone) still waiting in the inbox. */
+  /** Sighting files (written by FILES mode or anyone) still waiting in the inbox. */
   public int inboxWaitingFiles() {
     return ingester.waitingFiles().getOrDefault("sightings", 0);
   }
@@ -146,13 +150,13 @@ public final class ScenarioRunner implements Managed {
     if (!s.running() || !s.runId().equals(activeRunId)) {
       return;
     }
-    long now = System.currentTimeMillis(); // observation timestamps in the generated data
+    long now = System.currentTimeMillis(); // the time of the simulated observations
     oracle.check(ingester.resetChain(), status.startedAtMs(), autoReset.resetId());
     if (autoReset.due(run.elapsedMs())) {
       autoReset.run(mode, s.runId(), now, autoReset.generation(ingester), run.generator());
     }
-    // FILES mode: write nothing new until the ingester has handled the Clear, so every file
-    // written from here on is unambiguously "after" it.
+    // FILES mode: write nothing new until the ingest service has handled the Clear, so every file
+    // written from here on is clearly "after" it.
     if (autoReset.holdFiles(ingester.handledResetId())) {
       return;
     }
@@ -169,7 +173,7 @@ public final class ScenarioRunner implements Managed {
     long elapsed = run.elapsedMs();
     synchronized (this) {
       if (!s.runId().equals(activeRunId)) {
-        // Stopped while this tick was sending: count what was sent, but stay stopped.
+        // Stopped while this step was sending: count what was sent, but stay stopped.
         status = ScenarioStatus.idle(s.plus(false, elapsed, batch, birds, minutes, 0, written,
             s.generation(), autoReset.view()), status.stoppedReason());
         return;

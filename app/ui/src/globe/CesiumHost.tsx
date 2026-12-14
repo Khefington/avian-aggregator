@@ -3,7 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { type CesiumApi, CesiumCtx } from "./cesiumContext";
 import type { Profile } from "./globeTypes";
 
-/** Creates the widget once per profile (MSAA, OIT and resolution are fixed at creation). */
+/**
+ * Creates the 3D globe once per detail level (some quality settings can only be chosen when it is
+ * created).
+ */
 export function CesiumHost({ profile, children }: { profile: Profile; children: ReactNode }) {
   const host = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<CesiumApi | null>(null);
@@ -11,11 +14,11 @@ export function CesiumHost({ profile, children }: { profile: Profile; children: 
     if (!host.current) return;
     const low = profile.name === "low";
     const widget = new CesiumWidget(host.current, {
-      baseLayer: false,           // no imagery: nothing to download, nothing to texture
+      baseLayer: false,           // no satellite imagery: nothing to download or paint on the globe
       skyBox: false,
       skyAtmosphere: false,
       scene3DOnly: true,
-      requestRenderMode: true,    // draw only when something changed
+      requestRenderMode: true,    // only redraw when something changed
       maximumRenderTimeChange: Infinity,
       orderIndependentTranslucency: profile.oit,
       msaaSamples: 1,

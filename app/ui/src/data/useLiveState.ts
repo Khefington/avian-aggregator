@@ -5,22 +5,23 @@ import { keyOf, type CellCount, type Diff, type EffortCount, type Pipeline, type
 
 export type Connection = "connecting" | "live" | "reconnecting";
 
+/** Everything the page shows live, kept up to date from the stream. */
 export interface LiveState {
   cells: Map<string, CellCount>;
   effort: Map<string, EffortCount>;
-  /** Tagged birds' recent paths, by tag id. */
+  /** Tagged birds' tracks, by tag id. */
   tracks: Map<string, Track>;
-  /** Bumped only when tracks change, so the globe redraws them only then. */
+  /** Goes up only when tracks change, so the globe only redraws them then. */
   tracksVersion: number;
   /** Zones the scenario player published, by zone id. A Clear removes them all. */
   zones: Map<string, ZoneRecord>;
   zonesVersion: number;
-  /** CPU and memory of the services and their machines (null until the first sample). */
+  /** CPU and memory of the services and their machines (null until the first reading). */
   resources: ResourceSummary | null;
   totals: Totals;
   reset: ResetStatus;
   connection: Connection;
-  /** Processed rate and backlog, computed on the server (null until the first sample arrives). */
+  /** Counting rate and backlog, worked out on the server (null until the first reading). */
   pipeline: Pipeline | null;
   /** How many times this tab's stream dropped and came back since the page loaded. */
   reconnects: number;
@@ -31,9 +32,9 @@ const EMPTY_TOTALS: Totals = { sightings: 0, birds: 0, keys: 0, checklists: 0, m
 const NO_RESET: ResetStatus = { resetId: 0, partitionsReset: 0, partitionCount: 0, complete: true };
 
 /**
- * Subscribes to /api/stream. The server sends a full snapshot first, then diffs with absolute
- * values. EventSource reconnects by itself, and every reconnect starts with a fresh snapshot, so the
- * client never has to repair state.
+ * Connects to the live stream (/api/stream). The server sends the whole map first, then changes
+ * with full values. The browser reconnects by itself, and every reconnect starts with the whole map
+ * again, so the page never has to repair anything.
  */
 export function useLiveState(): LiveState {
   const cellsRef = useRef(new Map<string, CellCount>());
@@ -146,7 +147,7 @@ export function useLiveState(): LiveState {
   return state;
 }
 
-/** Clears the map for everyone, except the listed species (none: clear everything). */
+/** Clears the map for everyone, except the listed species (none listed: clear everything). */
 export async function requestReset(retainSpecies: string[] = []): Promise<number> {
   const res = await fetch("/api/reset", {
     method: "POST",

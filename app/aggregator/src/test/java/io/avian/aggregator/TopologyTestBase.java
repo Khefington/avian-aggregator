@@ -29,8 +29,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
 /**
- * Runs the aggregator topology in Kafka's TopologyTestDriver: the raw topics in, the aggregate and
- * history topics out, with helpers to send data and Clears the way the ingester does.
+ * Runs the aggregator's counting in Kafka's test driver, without a real Kafka: reports go into the
+ * raw topics, and totals and history come out. Helpers send reports and Clears the same way the
+ * ingest service does.
  */
 abstract class TopologyTestBase {
 
@@ -53,7 +54,7 @@ abstract class TopologyTestBase {
     p.put(StreamsConfig.APPLICATION_ID_CONFIG, "test");
     p.put(StreamsConfig.BOOTSTRAP_SERVERS_CONFIG, "dummy:9092");
     p.put(StreamsConfig.STATE_DIR_CONFIG, Files.createTempDirectory("streams").toString());
-    // Same RocksDB memory settings as production, so a broken config setter fails here first.
+    // Same storage memory settings as in production, so a broken setting fails here first.
     p.put(StreamsConfig.ROCKSDB_CONFIG_SETTER_CLASS_CONFIG, BoundedRocksDb.class.getName());
     driver = new TopologyTestDriver(AggregatorTopology.build(), p, T0);
     var rawSer = JsonSerde.of(RawEvent.class).serializer();
@@ -104,7 +105,10 @@ abstract class TopologyTestBase {
     effortRaw.pipeInput(cell, RawEvent.of(new Checklist(id, "o", 40, -100, 0, minutes, cell), gen));
   }
 
-  /** Replays an output like a compacted-topic reader: last value per key wins, null deletes. */
+  /**
+   * Reads an output the way a screen does: the latest value per key wins, and an empty value
+   * removes the key.
+   */
   protected static Map<String, AggEvent> materialize(TestOutputTopic<String, AggEvent> topic) {
     Map<String, AggEvent> view = new LinkedHashMap<>();
     for (KeyValue<String, AggEvent> kv : topic.readKeyValuesToList()) {
@@ -123,7 +127,7 @@ abstract class TopologyTestBase {
         gen));
   }
 
-  /** A route from (-90, 30) to (-90, 50) between {@code start} and {@code end}. */
+  /** A route from 30°N to 50°N along longitude 90°W, flown between start and end (ms). */
   protected void route(String tag, String species, long start, long end, long gen) {
     RoutePlan plan = new RoutePlan(tag, species, start, end,
         List.of(new double[] {-90, 30}, new double[] {-90, 50}));

@@ -22,11 +22,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * In-memory view of avian.ingest.ledger: how far each claimed file has been committed.
+ * This service's copy of the ledger (avian.ingest.ledger): how far each taken file has been sent.
  *
- * The ledger is written inside the same Kafka transaction as the sightings, so "the ledger says
- * line N is committed" and "sightings 1..N are in the topic" are always both true or both false.
- * That is what makes a crash mid-file safe: on restart we resume after line N.
+ * The ledger note is sent in the same transaction as the file's reports, so "the ledger says line N
+ * is done" and "reports 1 to N are in Kafka" are always both true or both false. That is what makes
+ * a crash in the middle of a file safe: after a restart, reading carries on from line N + 1.
  */
 public final class IngestLedger {
   private static final Logger LOG = LoggerFactory.getLogger(IngestLedger.class);
@@ -46,9 +46,9 @@ public final class IngestLedger {
   }
 
   /**
-   * Reads the ledger topic from the beginning up to its last stable offset. Must run after the
-   * transactional producer's initTransactions(), which aborts any transaction a previous
-   * incarnation of this instance left open; otherwise the read could stall behind it.
+   * Reads the ledger from the beginning to its latest finished entry. Must run after the producer
+   * is set up, which cancels any transaction a previous run of this copy left half done; otherwise
+   * reading could wait behind it.
    */
   public static IngestLedger load(KafkaSettings settings, Duration timeout) {
     IngestLedger ledger = new IngestLedger();
@@ -67,7 +67,7 @@ public final class IngestLedger {
           .toList();
       consumer.assign(parts);
       consumer.seekToBeginning(parts);
-      // For a read_committed consumer endOffsets() returns the last stable offset.
+      // For a reader that only sees finished transactions, this is the end of the finished entries.
       Map<TopicPartition, Long> end = consumer.endOffsets(parts);
       Instant deadline = Instant.now().plus(timeout);
 

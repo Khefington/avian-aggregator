@@ -8,12 +8,12 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
-/** File-system helpers for the inbox directories. */
+/** Small helpers for working with the inbox folders. */
 final class InboxFiles {
 
   private InboxFiles() {}
 
-  /** Regular files directly in {@code dir}. */
+  /** The files directly inside dir (not in subfolders). */
   static List<Path> list(Path dir) throws IOException {
     List<Path> out = new ArrayList<>();
     try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir)) {
@@ -30,13 +30,13 @@ final class InboxFiles {
     try {
       return Files.getLastModifiedTime(p).toMillis();
     } catch (IOException e) {
-      return Long.MAX_VALUE; // vanished or unreadable: skip this round
+      return Long.MAX_VALUE; // gone or unreadable: skip it this time
     }
   }
 
-  /** Atomically moves {@code file} into {@code dir} as {@code name}, or name.1, name.2, ... */
+  /** Moves a file into dir as name (or name.1, name.2 and so on if taken), in one step. */
   static Path moveUnique(Path file, Path dir, String name) throws IOException {
-    // rename(2) silently replaces an existing target on Linux, so pick a free name first.
+    // On Linux a rename silently replaces an existing file, so find a free name first.
     Path target = dir.resolve(name);
     for (int i = 1; Files.exists(target); i++) {
       target = dir.resolve(name + "." + i);

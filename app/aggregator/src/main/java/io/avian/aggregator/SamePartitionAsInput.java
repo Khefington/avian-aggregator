@@ -10,13 +10,12 @@ import org.apache.kafka.common.utils.Utils;
 import org.apache.kafka.streams.processor.StreamPartitioner;
 
 /**
- * Sends a history record to the same partition number its input came from: it hashes the input key
- * the way the default partitioner did on the raw topic.
+ * Decides which lane of avian.history a history record goes to: the same lane number its report
+ * came from.
  *
- * Why it matters: under exactly-once, every commit writes a transaction marker to each partition
- * the task touched. Hashing the full history key would spread one task's history over all 12
- * partitions and triple the markers per commit. Keeping it on one partition keeps transactions
- * narrow.
+ * Why: with exactly-once, every commit writes a bookkeeping marker into each lane it wrote to.
+ * Spreading one worker's history over all 12 lanes would multiply those markers; keeping it in one
+ * lane keeps commits cheap.
  */
 final class SamePartitionAsInput implements StreamPartitioner<String, Object> {
 

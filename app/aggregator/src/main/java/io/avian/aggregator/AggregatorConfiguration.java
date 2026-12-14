@@ -10,21 +10,31 @@ import jakarta.validation.constraints.NotNull;
 import java.util.HashMap;
 import java.util.Map;
 
+/** The aggregator's settings, read from its YAML config file (and environment variables). */
 public class AggregatorConfiguration extends Configuration {
 
   @Valid @NotNull private KafkaSettings kafka = new KafkaSettings();
 
-  /** Shared by all replicas: this is what makes them one consumer group that splits partitions. */
+  /**
+   * The name every aggregator copy shares. Copies with the same name form one team and split the
+   * lanes between them.
+   */
   @NotEmpty private String applicationId = "avian-aggregator";
 
   @NotEmpty private String stateDir = "/tmp/kafka-streams";
 
-  /** Warm copies of other tasks' state, so a failover doesn't wait for a full changelog restore. */
+  /**
+   * How many spare copies of each lane's totals to keep warm on other aggregators, so if one stops,
+   * another can take over without rebuilding its totals from scratch.
+   */
   @Min(0) private int standbyReplicas = 1;
 
   @Min(1) private int streamThreads = 1;
 
-  /** Commit interval. Lower is fresher; higher means fewer transactions and more throughput. */
+  /**
+   * How often (ms) the aggregator commits its work. Lower shows changes sooner; higher does fewer
+   * commits and handles more reports per second.
+   */
   @Min(10) private long commitIntervalMs = 500;
 
   private Map<String, String> streamsOverrides = new HashMap<>();

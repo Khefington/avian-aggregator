@@ -14,8 +14,9 @@ import java.util.Deque;
 import java.util.List;
 
 /**
- * One run's data: checklists with their sightings, GPS fixes, migration routes and zones. Sightings are handed out in the
- * order their checklists were generated, so a batch boundary can fall inside a checklist.
+ * Makes one run's simulated reports: checklists with their sightings, GPS fixes, migration routes
+ * and zones. Sightings are handed out in the order their checklists were made, so one checklist's
+ * sightings can be split across two batches.
  */
 final class ScenarioGenerator {
   private final ScenarioModel model;
@@ -24,26 +25,31 @@ final class ScenarioGenerator {
   private final Deque<SightingRow> queued = new ArrayDeque<>();
   private String queuedChecklistId;
 
-  /** @param legMs a migration leg's length (the run's duration), or null for random legs */
+  /**
+   * @param legMs how long a migration leg lasts (the run's duration), or null for random legs
+   */
   ScenarioGenerator(long seed, int tagCount, Long legMs) {
     this.model = new ScenarioModel(seed);
     this.tagModel = new TagModel(seed, tagCount, legMs);
     this.zoneModel = new ZoneModel(seed);
   }
 
-  /** After a Clear: every bird's current route and the flyways again (the rest restart later). */
+  /**
+   * After a Clear: every bird's current route and the flyways again (the other zones start over
+   * later).
+   */
   ScenarioBatch republish(long now) {
     return ScenarioBatch.of(tagModel.currentPlans(), zoneModel.restart(now));
   }
 
-  /** A zone outside the schedule, for the auto-reset's must-not-survive data. */
+  /** A zone outside the schedule, for the automatic Clear's must-not-survive reports. */
   Zone extraZone(long now) {
     return zoneModel.extra(now);
   }
 
   /**
-   * The next {@code n} sightings (plus any checklists started for them), {@code nFixes} fixes, and
-   * the routes and zones due by {@code now}.
+   * The next n sightings (plus any checklists they belong to), nFixes GPS fixes, and the routes and
+   * zones due by now.
    */
   ScenarioBatch generate(int n, int nFixes, long now) {
     List<RoutePlan> routes = tagModel.advance(now);

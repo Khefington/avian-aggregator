@@ -5,12 +5,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * A container's CPU and memory from its cgroup, the same numbers {@code docker stats} shows.
- * Handles cgroup v2 (RHEL 9) and v1 (RHEL 8's default). Inside a container, {@code /sys/fs/cgroup}
- * is the container's own cgroup. Any value that can't be read is null.
+ * Reads a container's CPU and memory use, the same figures "docker stats" shows. Linux keeps them
+ * in files under /sys/fs/cgroup, in one of two layouts (version 2 on RHEL 9, version 1 on RHEL 8);
+ * both are handled. Any figure that can't be read is null.
  */
 final class CgroupStats {
-  private static final long V1_NO_LIMIT = Long.MAX_VALUE / 2; // v1 reports ~2^63 for "none"
+  // version 1 reports a huge number (about 2^63) to mean "no limit"
+  private static final long V1_NO_LIMIT = Long.MAX_VALUE / 2;
 
   private final Path root;
   private final boolean v2;
@@ -46,10 +47,10 @@ final class CgroupStats {
     return null;
   }
 
-  /** The CPU limit in cores (1.5 = one and a half), or null if there is none. */
+  /** The CPU limit in cores (1.5 means one and a half cores), or null if there is none. */
   Double cpuLimitCores() {
     if (v2) {
-      String max = read("cpu.max"); // "150000 100000", or "max 100000"
+      String max = read("cpu.max"); // for example "150000 100000", or "max 100000" for no limit
       if (max == null || max.startsWith("max")) {
         return null;
       }

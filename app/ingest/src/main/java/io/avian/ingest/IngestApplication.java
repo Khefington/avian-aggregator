@@ -14,7 +14,10 @@ import io.dropwizard.core.setup.Bootstrap;
 import io.dropwizard.core.setup.Environment;
 import io.dropwizard.lifecycle.Managed;
 
-/** Ingest service: inbox directory to {@code avian.sightings.raw}. */
+/**
+ * The ingest service: reads the files dropped into the inbox folder and sends their reports to
+ * Kafka, and runs the scenario player.
+ */
 public class IngestApplication extends Application<IngestConfiguration> {
 
   public static void main(String[] args) throws Exception {
@@ -28,7 +31,8 @@ public class IngestApplication extends Application<IngestConfiguration> {
 
   @Override
   public void initialize(Bootstrap<IngestConfiguration> bootstrap) {
-    // ${VAR:-default} in YAML is filled from the environment, so one image works in every stack.
+    // Values like ${VAR:-default} in the YAML file are filled in from environment variables, so one
+    // image works everywhere.
     bootstrap.setConfigurationSourceProvider(new SubstitutingSourceProvider(
         bootstrap.getConfigurationSourceProvider(), new EnvironmentVariableSubstitutor(false)));
   }
@@ -41,7 +45,8 @@ public class IngestApplication extends Application<IngestConfiguration> {
     ScenarioRunner scenarios = new ScenarioRunner(cfg, ingester);
     env.lifecycle().manage(scenarios);
     ResourceReporter reporter = new ResourceReporter(cfg.getKafka(), "ingest", cfg.getInstanceId());
-    env.lifecycle().manage(new Managed() { // after the services above have created the topics
+    // start reporting only after the services above have created the topics
+    env.lifecycle().manage(new Managed() {
       @Override
       public void start() {
         reporter.start();

@@ -2,7 +2,12 @@ package io.avian.ingest.inbox;
 
 import org.apache.kafka.clients.producer.ProducerRecord;
 
-/** @param species the row's species, for retain decisions; null if rows have none */
+/**
+ * One row turned into a Kafka message, or the reason it was rejected.
+ *
+ * @param species the row's species, so a Clear can decide whether to keep it; null if rows have
+ *   none
+ */
 record MappedRow(ProducerRecord<String, byte[]> record, String rejectReason, String species) {
   public static MappedRow ok(ProducerRecord<String, byte[]> record) {
     return new MappedRow(record, null, null);

@@ -6,11 +6,10 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * A request to return the app to "no sightings reported", optionally keeping some species.
- *
- * The marker is written to every partition of every resettable raw topic in one
- * transaction. Each aggregator task clears its state when the marker reaches it, so the cut is
- * defined by the marker's position in each partition, not by any clock.
+ * A Clear: a request to wipe the map, optionally keeping some species. The marker is written into
+ * every lane of every raw topic in one transaction. Each aggregator lane wipes its totals when the
+ * marker reaches it, so what counts as "before" and "after" the Clear is decided by where the
+ * marker sits in each lane, not by any clock.
  */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 public record ResetMarker(long resetId, String requestedBy, int partitionCount,

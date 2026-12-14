@@ -3,17 +3,17 @@ package io.avian.common.model;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
- * Records on avian.history.
+ * One message on avian.history. There are four kinds:
  *
- * SIGHTINGS: totals for one (generation, 10 s bucket, cell, species): absolute, so re-delivery
- *       is an idempotent upsert
- * EFFORT: totals for one (generation, bucket, cell)
- * RESET: generation started at (arrival time of the marker)
- * CARRY: totals for one (cell, species) that a Clear retained into generation;
- *       the map at any time starts from these. Absolute, so re-delivery is an upsert
+ * - SIGHTINGS: the totals for one hexagon and species in one 10-second slot of one round. These are
+ *   full totals, not additions, so receiving one twice does no harm.
+ * - EFFORT: the same, for effort in one hexagon.
+ * - RESET: a new round started at this moment (when the Clear marker arrived).
+ * - CARRY: totals that a Clear kept and carried into the new round. Replaying history starts from
+ *   these.
  *
- * History is by arrival time the bucket is the Kafka timestamp the data was ingested
- * with, so scrubbing to 9:15 pm shows the map as it looked on screen at 9:15 pm.
+ * History goes by arrival time: a report's slot is the moment it was read in, so going back to 9:15
+ * pm shows the map as it looked on screen at 9:15 pm.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record HistoryEvent(HistoryEventType type, long gen, Long bucketMs, String cell, String species,

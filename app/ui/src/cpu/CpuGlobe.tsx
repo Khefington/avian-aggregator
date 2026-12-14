@@ -7,9 +7,10 @@ import { drawCpuGlobe, type CpuScene } from "./drawCpuGlobe";
 const RENDERER = { webgl: false, webgl2: false, renderer: "CPU: 2D canvas, no WebGL", software: true };
 
 /**
- * The globe without WebGL: an orthographic projection drawn with d3-geo on a 2D canvas.
- * `willReadFrequently` keeps Chrome's canvas in CPU memory, rasterized by the CPU. Redraws only
- * when the data or the view changes. Drag to turn it, scroll to zoom, click to pick.
+ * The globe without WebGL: a view of the Earth from space drawn with d3 on a plain canvas. The
+ * canvas is set up to stay in normal memory, so the CPU, not the graphics card, draws it. It only
+ * redraws when the data or the view changes. Drag to turn it, scroll to zoom, click to see what's
+ * there.
  */
 export default function CpuGlobe(props: GlobeProps) {
   const wrap = useRef<HTMLDivElement>(null);

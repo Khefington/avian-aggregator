@@ -7,6 +7,10 @@ import jakarta.ws.rs.core.MediaType;
 import java.net.InetAddress;
 import java.util.Map;
 
+/**
+ * The aggregator's status page (GET /status): which lanes it is counting and how many reports it
+ * has counted, dropped or kept across a Clear.
+ */
 @Path("/status")
 @Produces(MediaType.APPLICATION_JSON)
 public class StatusResource {

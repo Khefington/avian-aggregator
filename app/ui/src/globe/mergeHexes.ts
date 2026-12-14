@@ -3,7 +3,7 @@ import type { CellAggregate } from "../data/aggregate";
 import type { Metric } from "../data/types";
 import { MIN_EFFORT_MINUTES } from "../data/types";
 
-/** Merges resolution-4 hexagons into their parents for the low profile. */
+/** Merges hexagons into bigger ones for the low-detail globe. */
 export function mergeHexes(hexes: CellAggregate[], res: number, metric: Metric): CellAggregate[] {
   if (!hexes.length || getResolution(hexes[0].cell) <= res) return hexes;
   const m = new Map<string, CellAggregate>();
@@ -18,8 +18,8 @@ export function mergeHexes(hexes: CellAggregate[], res: number, metric: Metric):
     a.checklists += h.checklists;
     m.set(p, a);
   }
-  // A parent covers 7 children's area: color it by density per child-sized area, so a merged map
-  // reads on the same scale as the full one instead of looking 7x hotter.
+  // A bigger hexagon covers 7 smaller ones: color it by the amount per small hexagon, so a merged
+  // map uses the same scale as the full one instead of looking 7 times hotter.
   const area = 7 ** (getResolution(hexes[0].cell) - res);
   const out: CellAggregate[] = [];
   for (const a of m.values()) {

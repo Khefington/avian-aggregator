@@ -4,7 +4,7 @@ import io.avian.common.model.ResetMarker;
 import io.dropwizard.lifecycle.Managed;
 import java.util.List;
 
-/** The Clear button's publisher: a managed wrapper around the shared one. */
+/** Sends a Clear when someone presses the Clear button; starts and stops with the view service. */
 public final class ResetPublisher implements Managed {
   private final ViewConfiguration cfg;
   private io.avian.common.ResetPublisher publisher;

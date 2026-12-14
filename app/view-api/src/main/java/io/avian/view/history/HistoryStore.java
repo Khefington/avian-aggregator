@@ -26,16 +26,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * 24 hours of map history, by arrival time, in an embedded DuckDB database.
+ * 24 hours of map history, by arrival time, in a small database inside each view.
  *
- * The aggregator writes 10-second bucket deltas to avian.history inside its
- * exactly-once transactions. This store reads them with read_committed and sums them per
- * generation, bucket, cell, species;
+ * The aggregator sends 10-second tallies to avian.history in its exactly-once transactions. This
+ * class reads only finished transactions and adds the tallies up per round, slot, hexagon and
+ * species. Each view rebuilds its own copy from the topic at startup (the topic keeps 25 hours),
+ * like the live map.
  *
- * Each view replica rebuilds its own copy from the topic at startup (the topic keeps 25 hours),
- * like the live map. Clears are kept as markers, so scrubbing back past a Clear shows the old,
- * archived map. A Clear that retains species writes CARRY records: the retained totals the new
- * generation starts from, so the map at any time in it is "carried + buckets so far".
+ * Clears are kept as markers, so going back past a Clear shows the old map, marked archived. A
+ * Clear that keeps species also sends the kept totals the new round starts from, so the map at any
+ * moment is "carried totals + tallies so far".
  */
 public final class HistoryStore implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(HistoryStore.class);
@@ -105,15 +105,15 @@ public final class HistoryStore implements Managed {
     return running;
   }
 
-  /** The map as it was at {@code atMs} (arrival time). */
+  /** The map as it looked at atMs (by arrival time). */
   public HistoricalMap mapAt(long atMs, long currentGeneration) throws SQLException {
     return queries.mapAt(atMs, currentGeneration);
   }
 
   /**
-   * Activity and Clear markers across [fromMs, toMs] in about {@code points} steps.
+   * Activity and Clear markers between fromMs and toMs, in about the given number of steps.
    *
-   * @param fit start the axis just before the first activity or Clear in range
+   * @param fit start the timeline just before the first activity or Clear in range
    */
   public Timeline timeline(long fromMs, long toMs, int points, boolean fit) throws SQLException {
     return queries.timeline(fromMs, toMs, points, fit, caughtUp);
@@ -141,7 +141,7 @@ public final class HistoryStore implements Managed {
         }
       }
     } catch (WakeupException e) {
-      // shutting down
+      // the program is shutting down
     } catch (Exception e) {
       LOG.error("History consumer died", e);
       running = false;
@@ -150,7 +150,7 @@ public final class HistoryStore implements Managed {
     }
   }
 
-  /** Sums the batch's deltas in memory first, then one batched upsert per table. */
+  /** Adds up the messages in memory first, then saves them with one bulk update per table. */
   private void ingest(ConsumerRecords<String, byte[]> records) throws SQLException {
     HistoryBatch batch = new HistoryBatch();
     long cutoff = System.currentTimeMillis() - retentionMs();

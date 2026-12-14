@@ -5,7 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-/** One watched subdirectory of the inbox, with its handler and work directories. */
+/** One watched inbox folder, with the code that reads its files and its working folders. */
 record InboxSource(SourceConfig config, SourceHandler handler, Path inbox, Path processing,
     Path processed, Path rejects, Path failed, Path discarded) {
 
@@ -32,7 +32,7 @@ record InboxSource(SourceConfig config, SourceHandler handler, Path inbox, Path 
     }
   }
 
-  /** A finished input file (writers write *.tmp, then rename to the suffix). */
+  /** True for a finished input file. Writers write *.tmp, then rename it to the expected ending. */
   boolean isInput(Path p) {
     return Files.isRegularFile(p) && p.getFileName().toString().endsWith(config.getFileSuffix());
   }

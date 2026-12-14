@@ -11,14 +11,15 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Turns a checklist CSV row into a Checklist msg or a rejection reason.
- *
- * Required columns: latitude, longitude, duration_minutes.
+ * Reads one row of a checklist CSV file (birding effort) and turns it into a checklist, or explains
+ * why the row was rejected. Required columns: latitude, longitude, duration_minutes.
  */
 public final class ChecklistParser {
 
   public static final List<String> REQUIRED = List.of("latitude", "longitude", "duration_minutes");
-  /** A day of looking is the most one checklist can claim; longer is a data error. */
+  /**
+   * One checklist can cover at most a full day of looking; anything longer is treated as a mistake.
+   */
   public static final int MAX_MINUTES = 24 * 60;
 
   private final H3Cells cells;

@@ -8,8 +8,8 @@ import java.util.SplittableRandom;
 
 /**
  * The zones a scenario run publishes: the four flyway corridors at the start, then a nesting
- * sanctuary or an avian-flu control zone every {@link #EVERY_MS}, alternating, up to
- * {@link #MAX_ZONES}. All fictional. After a Clear, {@link #restart} starts the schedule over.
+ * sanctuary or an avian-flu control zone every EVERY_MS, taking turns, up to MAX_ZONES. All made
+ * up. After a Clear, restart begins the schedule again.
  */
 public final class ZoneModel {
   static final long EVERY_MS = 5_000;
@@ -27,7 +27,7 @@ public final class ZoneModel {
     this.run = Long.toString(seed & 0xffffffL, 36);
   }
 
-  /** Zones due by {@code nowMs}: the flyways first, then the scheduled ones. */
+  /** The zones due by nowMs: the flyways first, then the scheduled ones. */
   public List<Zone> due(long nowMs) {
     List<Zone> out = new ArrayList<>();
     if (restartedAtMs == Long.MIN_VALUE) {
@@ -39,14 +39,17 @@ public final class ZoneModel {
     return out;
   }
 
-  /** After a Clear: the flyways again, and the schedule from the start. */
+  /** After a Clear: the flyways again, and the schedule from the beginning. */
   public List<Zone> restart(long nowMs) {
     List<Zone> out = new ArrayList<>();
     restart(nowMs, out);
     return out;
   }
 
-  /** A zone outside the schedule (the auto-reset's "must not survive the Clear" zone). */
+  /**
+   * A zone outside the schedule. The automatic-Clear test sends one just before the Clear, to check
+   * it doesn't survive.
+   */
   public Zone extra(long nowMs) {
     return control(nowMs);
   }
@@ -92,7 +95,7 @@ public final class ZoneModel {
         round(lon), round(lat), Math.round(radiusKm), atMs);
   }
 
-  /** A corridor CORRIDOR_KM either side of the flyway's center line, as a closed ring. */
+  /** A corridor CORRIDOR_KM wide on each side of the flyway's center line, as a closed outline. */
   private static List<double[]> corridor(FlywayRoute f) {
     int n = 24;
     List<double[]> east = new ArrayList<>();

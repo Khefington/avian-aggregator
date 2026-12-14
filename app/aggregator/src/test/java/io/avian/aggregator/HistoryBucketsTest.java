@@ -13,20 +13,24 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** History: 10-second buckets per generation, reset markers and carry records. */
+/**
+ * Tests the history: 10-second tallies per round, Clear markers, and totals carried into a new
+ * round.
+ */
 class HistoryBucketsTest extends TopologyTestBase {
 
   @Test
   void historyHoldsTenSecondBucketsPerGenerationAndResetMarkers() {
     sendAt(sighting("84a", "Robin", 2), 0, T0.plusSeconds(1));
     sendAt(sighting("84a", "Robin", 1), 0, T0.plusSeconds(4));
-    sendAt(sighting("84a", "Robin", 1), 0, T0.plusSeconds(12)); // next bucket
-    driver.advanceWallClockTime(Duration.ofSeconds(2));           // flush pending deltas
+    sendAt(sighting("84a", "Robin", 1), 0, T0.plusSeconds(12)); // the next 10-second slot
+    // wait long enough for the waiting tallies to be sent
+    driver.advanceWallClockTime(Duration.ofSeconds(2));
     raw.pipeInput("__reset__", RawEvent.of(new ResetMarker(111, "t", 12)), T0.plusSeconds(15));
     sendAt(sighting("84a", "Robin", 5), 111, T0.plusSeconds(16));
     driver.advanceWallClockTime(Duration.ofSeconds(2));
 
-    // Sum deltas per key, as the view's history store does.
+    // Add up the tallies per key, the way the view's history storage does.
     Map<String, long[]> buckets = new HashMap<>();
     List<HistoryEvent> resets = new ArrayList<>();
     for (HistoryEvent e : history.readValuesToList()) {

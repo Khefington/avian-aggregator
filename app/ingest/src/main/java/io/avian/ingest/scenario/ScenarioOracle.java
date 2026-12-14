@@ -13,10 +13,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * What the map must show at the end of a run, kept as the run sends: rows before the auto-reset and
- * rows after. The expected map is "everything after, plus every row of a retained species", with
- * observer effort only from after. It assumes the run started from an empty map; a Clear by anyone
- * else during the run marks it invalid.
+ * The answer key for a run, built as the run sends: reports from before the automatic Clear and
+ * reports from after it. The map must end up as "everything after, plus everything of a kept
+ * species", with effort only from after. It assumes the run started from an empty map; a Clear by
+ * anyone else during the run makes the key invalid.
  */
 final class ScenarioOracle {
   private static final Logger LOG = LoggerFactory.getLogger(ScenarioRunner.class);
@@ -31,7 +31,7 @@ final class ScenarioOracle {
     this.cells = cells;
   }
 
-  /** Starts a new run's oracle. */
+  /** Starts a new run's answer key. */
   void reset() {
     before = new ExpectedCounts(cells);
     after = new ExpectedCounts(cells);
@@ -52,9 +52,9 @@ final class ScenarioOracle {
   }
 
   /**
-   * A Clear by anyone else requested during the run means the map no longer starts where the oracle
-   * did. Judged by request time (the marker id), so a Clear made just before the run that this
-   * process only notices after the start doesn't count.
+   * A Clear by someone else during the run means the map no longer starts where the key did. Judged
+   * by when the Clear was requested (its id), so a Clear made just before the run, which this
+   * program only notices after the start, doesn't count.
    */
   void check(ResetChain chain, Long startedAtMs, Long ourResetId) {
     if (!valid) {
@@ -71,7 +71,7 @@ final class ScenarioOracle {
     }
   }
 
-  /** The expected map as a JSON document, for {@code GET /api/scenario/expected}. */
+  /** The expected map as JSON, for GET /api/scenario/expected. */
   Map<String, Object> expected(Long autoResetId, Set<String> retain, boolean running) {
     ExpectedCounts b = before;
     ExpectedCounts a = after;

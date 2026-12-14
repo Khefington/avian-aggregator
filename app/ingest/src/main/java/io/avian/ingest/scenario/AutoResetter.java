@@ -13,18 +13,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Clears the map in the middle of a run (optionally keeping some species) and deliberately sends
- * data that must <em>not</em> survive it:
+ * Clears the map in the middle of a run (optionally keeping some species), and on purpose sends
+ * reports that must NOT survive the Clear, to prove they don't:
  *
- * <ul>
- *   <li>KAFKA: a transaction left open across the reset (its records sit before the marker in the
- *       log but commit after it), and a batch stamped with the old generation sent after the reset
- *       ("late stragglers"). Both use the old generation.
- *   <li>FILES: a file pair written just before the reset, still unclaimed when it lands. The run
- *       then writes nothing new until the ingester has handled the Clear.
- * </ul>
+ * - KAFKA mode: a transaction kept open across the Clear (its reports sit before the Clear marker
+ *   but are only committed after it), and a batch from the old round sent after the Clear ("late
+ *   stragglers").
+ * - FILES mode: a pair of files written just before the Clear, not yet taken when it arrives. The
+ *   run then writes nothing new until the ingest service has handled the Clear.
  *
- * <p>Each of those batches also carries a zone, which must not survive either.
+ * Each of those batches also carries a zone, which must not survive either.
  */
 final class AutoResetter {
   private static final Logger LOG = LoggerFactory.getLogger(ScenarioRunner.class);
@@ -51,7 +49,7 @@ final class AutoResetter {
     this.sentFixes = sentFixes;
   }
 
-  /** Sets up a new run: no auto-reset when {@code atSeconds} is null. */
+  /** Sets up a new run. There is no automatic Clear when atSeconds is null. */
   void configure(RunSettings run) {
     if (run.autoResetAtSeconds() != null && publisher == null) {
       publisher = new ResetPublisher(cfg.getKafka(), "scenario-" + cfg.getInstanceId());
@@ -65,7 +63,7 @@ final class AutoResetter {
     filesBeforeReset = 0;
   }
 
-  /** The published auto-reset's id, or null before it (or without one). */
+  /** The automatic Clear's id once it has been sent, otherwise null. */
   Long resetId() {
     return resetId;
   }
@@ -75,8 +73,8 @@ final class AutoResetter {
   }
 
   /**
-   * The generation to stamp: our own auto-reset's id as soon as it is published (this process's
-   * control follower may take a moment to see it), otherwise whatever the ingester knows.
+   * The round to stamp reports with: our own Clear's id as soon as it is sent (this program may
+   * take a moment to notice it), otherwise whatever the ingest service knows.
    */
   long generation(FileIngester ingester) {
     Long ours = resetId;
@@ -90,7 +88,10 @@ final class AutoResetter {
     return atSeconds != null && resetId == null && elapsedMs >= atSeconds * 1000L;
   }
 
-  /** FILES mode: true while the ingester hasn't handled our Clear yet (write nothing new). */
+  /**
+   * FILES mode: true while the ingest service hasn't handled our Clear yet, so nothing new should
+   * be written.
+   */
   boolean holdFiles(long ingesterHandledResetId) {
     if (waitingForIngester && ingesterHandledResetId != resetId) {
       return true;
@@ -104,14 +105,14 @@ final class AutoResetter {
     ResetMarker marker;
     if (mode == ScenarioMode.KAFKA) {
       int half = stragglers / 2;
-      // 1) Open a transaction and push its records into the log, but don't commit yet: they sit
-      //    before the reset marker in every partition and become visible only after it commits.
+      // 1) Open a transaction and send its reports, but don't commit yet: they sit before the Clear
+      // marker in every lane and only become visible after the Clear is committed.
       ScenarioBatch open = gen.generate(half, Math.max(1, half / 10), now)
           .withZone(gen.extraZone(now));
       oracle.record(open, false);
       marker = output.kafka().sendAcrossReset(open, oldGen,
           () -> publisher.reset(List.copyOf(retain)));
-      // 2) Late stragglers: stamped with the old generation, sent after the reset committed.
+      // 2) Late stragglers: stamped with the old round, sent after the Clear was committed.
       ScenarioBatch late = gen.generate(stragglers - half, Math.max(1, (stragglers - half) / 10),
           now).withZone(gen.extraZone(now));
       oracle.record(late, false);
@@ -119,7 +120,7 @@ final class AutoResetter {
       sentFixes.addAndGet(open.fixes().size() + late.fixes().size());
       stragglersSent += open.sightings().size() + late.sightings().size();
     } else {
-      // A file pair that lands just before the Clear: still unclaimed when the reset arrives.
+      // A pair of files that arrives just before the Clear: still not taken when the Clear arrives.
       ScenarioBatch last = gen.generate(Math.max(1, stragglers), Math.max(1, stragglers / 10), now)
           .withZone(gen.extraZone(now));
       oracle.record(last, false);
@@ -130,8 +131,8 @@ final class AutoResetter {
       waitingForIngester = true;
     }
     resetId = marker.resetId();
-    // Every bird's current route and the flyways again, in the new generation: a Clear removed
-    // them (or, for kept species, the same route arrives again and changes nothing).
+    // Every bird's current route and the flyways again, in the new round: the Clear removed them
+    // (for kept species, the same route arrives again and changes nothing).
     ScenarioBatch again = gen.republish(now);
     oracle.record(again, true);
     output.send(mode, runId, again, marker.resetId());
@@ -140,7 +141,7 @@ final class AutoResetter {
         mode == ScenarioMode.KAFKA ? stragglersSent : stragglers);
   }
 
-  /** Progress for the status, or null when the run has no auto-reset. */
+  /** Progress for the status, or null when the run has no automatic Clear. */
   AutoResetStatus view() {
     if (atSeconds == null) {
       return null;

@@ -1,7 +1,9 @@
 import { formatBytes, type ResourceSummary } from "../data/resources";
 import { fmt1 } from "./format";
 
-/** CPU and memory in the top bar: the app services, and the machines they run on (Kafka included). */
+/**
+ * CPU and memory in the top bar: the app's services, and the machines they run on (Kafka included).
+ */
 export function ResourceStats({ r }: { r: ResourceSummary | null }) {
   if (!r || !r.services.length) {
     return (

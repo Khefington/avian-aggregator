@@ -1,14 +1,14 @@
 /**
- * What WebGL this browser gives us, checked once on a throwaway canvas before Cesium starts.
+ * What WebGL this browser offers, checked once on a hidden canvas before the globe starts.
  *
- * Cesium needs WebGL. Without a GPU the browser may still provide it through a software
- * rasterizer (SwiftShader in Chrome, WARP on Windows, llvmpipe in Firefox/Mesa); then the globe
- * works but every pixel is drawn on the CPU, so we switch to the low-detail profile.
+ * The globe needs WebGL. Without a graphics card, the browser may still offer it by drawing on the
+ * CPU (SwiftShader in Chrome, WARP on Windows, llvmpipe in Firefox on Linux). The globe then works,
+ * but every pixel is drawn by the CPU, so the low-detail level is used.
  */
 export interface RendererInfo {
   webgl: boolean;
   webgl2: boolean;
-  /** Unmasked GPU/renderer string when the browser shares it. */
+  /** The graphics card or software renderer's name, when the browser shares it. */
   renderer: string;
   software: boolean;
 }
@@ -17,6 +17,9 @@ const SOFTWARE = /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render|w
 
 let cached: RendererInfo | null = null;
 
+/**
+ * Checks what WebGL the browser offers and whether it is drawn by a graphics card or by the CPU.
+ */
 export function detectRenderer(): RendererInfo {
   if (cached) return cached;
   const canvas = document.createElement("canvas");

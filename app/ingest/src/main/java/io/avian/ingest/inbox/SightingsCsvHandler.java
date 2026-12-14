@@ -11,7 +11,9 @@ import java.util.List;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.serialization.Serializer;
 
-/** Sightings CSV to {@code avian.sightings.raw}, keyed by {@code h3cell|species}. */
+/**
+ * Reads sighting CSV files and sends each row to avian.sightings.raw, keyed by "hexagon|species".
+ */
 public final class SightingsCsvHandler implements SourceHandler {
 
   private final H3Cells cells;
@@ -28,7 +30,8 @@ public final class SightingsCsvHandler implements SourceHandler {
 
   @Override
   public MappedRow map(CsvRow row, String claimId, long resetGen) {
-    // Default observed_at to ingest time; the fallback id seed is stable across re-reads of a claim.
+    // A row without a time gets the time it is read. The made-up id of a row is the same each time
+    // the file is read.
     SightingParser parser = new SightingParser(cells, System.currentTimeMillis());
     SightingParseResult result = parser.parse(row.values(), claimId + ":" + row.dataIndex());
     if (!result.accepted()) {

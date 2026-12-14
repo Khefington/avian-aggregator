@@ -18,12 +18,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Publishes a reset: one RESET marker into every partition of every resettable input
- * (sightings, effort, tracks) plus the control record, all in one Kafka transaction. Either every
- * partition gets the marker or none does, so a reset can never half-apply.
+ * Carries out a Clear: writes a Clear marker into every lane of every raw topic (sightings, effort,
+ * tracks, zones), plus a record on avian.control, all in one transaction. Either every lane gets
+ * the marker or none does, so a Clear can never be half done.
  *
- * Used by the view (the Clear button) and the scenario player (auto-reset). Each caller has its
- * own stable transactional id, so a restarted caller fences its previous incarnation.
+ * Used by the view (the Clear button) and the scenario player (automatic Clear). Each user of this
+ * class has its own fixed transaction name, so if it restarts, its unfinished transaction from
+ * before the restart is cancelled rather than finished twice.
  */
 public final class ResetPublisher implements AutoCloseable {
   private static final Logger LOG = LoggerFactory.getLogger(ResetPublisher.class);
@@ -34,7 +35,9 @@ public final class ResetPublisher implements AutoCloseable {
   private final String requestedBy;
   private long lastResetId;
 
-  /** @param name unique per caller replica, e.g. {@code view-1} or {@code scenario-2} */
+  /**
+   * @param name a name unique to each copy of the caller, for example view-1 or scenario-2
+   */
   public ResetPublisher(KafkaSettings kafka, String name) {
     this.requestedBy = name;
     Properties p = kafka.baseProperties();
@@ -48,9 +51,9 @@ public final class ResetPublisher implements AutoCloseable {
     producer.initTransactions();
   }
 
-  /** Clears everything except the listed species (empty list: clear everything). */
+  /** Clears everything except the listed species (an empty list clears everything). */
   public synchronized ResetMarker reset(List<String> retainSpecies) {
-    // The id is a timestamp for readability; uniqueness matters, ordering comes from the log.
+    // The id is a timestamp only so it is easy to read; what matters is that it is unique.
     long id = Math.max(System.currentTimeMillis(), lastResetId + 1);
     List<PartitionInfo> partitions = producer.partitionsFor(Topics.RAW);
     ResetMarker marker = new ResetMarker(id, requestedBy, partitions.size(), retainSpecies);

@@ -8,7 +8,9 @@ const TABS: { id: SidebarTab; label: string }[] = [
   { id: "layers", label: "Layers" },
 ];
 
-/** The left-hand panel: one of Birds, Scenario or Layers at a time, picked with the tabs on top. */
+/**
+ * The left-hand panel: Birds, Scenario or Layers, one at a time, picked with the tabs at the top.
+ */
 export function Sidebar({ tab, onTab, panels }: { tab: SidebarTab; onTab: (t: SidebarTab) => void;
   panels: Record<SidebarTab, ReactNode> }) {
   return (

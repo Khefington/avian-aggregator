@@ -3,7 +3,7 @@ import { memo, useEffect } from "react";
 import { coastlines, stateLines } from "./baseGeometry";
 import { useCesium } from "./cesiumContext";
 
-/** Coastlines and state lines as one polyline collection: the whole "base map". */
+/** Coastlines and state lines drawn as one set of lines: the globe's whole background map. */
 export const BaseLines = memo(function BaseLines() {
   const { scene } = useCesium();
   useEffect(() => {

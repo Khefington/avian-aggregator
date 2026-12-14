@@ -7,7 +7,10 @@ import io.avian.common.model.AggKey;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** Clear with kept species: what survives, what is dropped, and the since-Clear totals. */
+/**
+ * Tests a Clear that keeps some species: what survives, what is thrown away, and the "since Clear"
+ * totals.
+ */
 class RetainTest extends TopologyTestBase {
 
   @Test
@@ -22,7 +25,8 @@ class RetainTest extends TopologyTestBase {
     var robin = view.get(AggKey.of("84a", "Robin")).count();
     assertThat(robin.sightings()).isEqualTo(1);
     assertThat(robin.birds()).isEqualTo(2);
-    assertThat(robin.birdsSinceClear()).isZero(); // effort restarts, so per-hour restarts too
+    // effort starts again, so "per hour" starts again too
+    assertThat(robin.birdsSinceClear()).isZero();
   }
 
   @Test
@@ -43,7 +47,7 @@ class RetainTest extends TopologyTestBase {
   void inFlightDataOfARetainedSpeciesIsCountedOtherSpeciesIsDropped() {
     send(sighting("84a", "Robin", 1), 0);
     reset(111, "Robin");
-    // Stamped before the Clear, arriving after it (a chunk committed just after the marker).
+    // Sent before the Clear, arriving after it.
     send(sighting("84a", "Robin", 5), 0);
     send(sighting("84c", "Robin", 1), 0);
     send(sighting("84a", "Jay", 7), 0);
@@ -58,7 +62,8 @@ class RetainTest extends TopologyTestBase {
   void effortIsAlwaysClearedEvenWhenSpeciesAreRetained() {
     checklist("c1", "84a", 60, 0);
     reset(111, "Robin");
-    checklist("c2", "84a", 45, 0);   // in flight from before: dropped, effort is never retained
+    // sent before the Clear: thrown away, because effort is never kept
+    checklist("c2", "84a", 45, 0);
     checklist("c3", "84b", 20, 111);
 
     Map<String, AggEvent> view = materialize(effortAgg);
@@ -69,9 +74,10 @@ class RetainTest extends TopologyTestBase {
   void survivalNeedsEveryResetInBetweenToRetainTheSpecies() {
     send(sighting("84a", "Robin", 1), 0);
     reset(111, "Robin");
-    reset(222); // full Clear
-    send(sighting("84a", "Robin", 9), 0);    // two resets ago, a full Clear since: dropped
-    send(sighting("84a", "Robin", 9), 111);  // one reset ago, a full Clear: dropped
+    reset(222); // a Clear that keeps nothing
+    // sent two Clears ago, and a Clear since kept nothing: thrown away
+    send(sighting("84a", "Robin", 9), 0);
+    send(sighting("84a", "Robin", 9), 111);  // sent one Clear ago, which kept nothing: thrown away
     send(sighting("84d", "Robin", 1), 222);
 
     Map<String, AggEvent> view = materialize(agg);
@@ -85,7 +91,7 @@ class RetainTest extends TopologyTestBase {
     send(sighting("84a", "Robin", 2), 111);
     send(sighting("84a", "Jay", 3), 111);
     reset(222, "Robin");
-    send(sighting("84a", "Robin", 4), 0); // stamped two Clears ago, Robin kept by both: counted
+    send(sighting("84a", "Robin", 4), 0); // sent two Clears ago, and both kept Robin: counted
 
     Map<String, AggEvent> view = materialize(agg);
     assertThat(view).containsOnlyKeys(AggKey.of("84a", "Robin"));
@@ -100,7 +106,7 @@ class RetainTest extends TopologyTestBase {
     send(sighting("84a", "Robin", 1), 0);
     reset(111, "Robin");
     send(sighting("84a", "Robin", 1), 111);
-    reset(111, "Robin"); // the same marker again (e.g. re-delivered): must not reset since-clear
+    reset(111, "Robin"); // the same Clear delivered twice must not restart the "since Clear" totals
     assertThat(materialize(agg).get(AggKey.of("84a", "Robin")).count().birdsSinceClear())
         .isEqualTo(1);
   }

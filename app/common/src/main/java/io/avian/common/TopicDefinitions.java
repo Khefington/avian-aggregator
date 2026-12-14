@@ -5,13 +5,16 @@ import java.util.List;
 import java.util.Map;
 import org.apache.kafka.clients.admin.NewTopic;
 
-/** The application's topics and their settings, as created by TopicBootstrap. */
+/**
+ * Every topic the app uses and its settings: lanes, copies across brokers, and how long messages
+ * are kept.
+ */
 public final class TopicDefinitions {
   private static final String SEVEN_DAYS_MS = String.valueOf(Duration.ofDays(7).toMillis());
 
   private TopicDefinitions() {}
 
-  /** Every topic the application uses, with its partitions, replication and retention. */
+  /** The list of topics, as TopicBootstrap creates them. */
   public static List<NewTopic> all(KafkaSettings settings) {
     String minIsr = String.valueOf(settings.getMinInsyncReplicas());
     short rf = settings.getReplicationFactor();
@@ -32,10 +35,11 @@ public final class TopicDefinitions {
                 Map.of(
                     "cleanup.policy", "compact",
                     "min.insync.replicas", minIsr,
-                    // Compact reasonably soon so a fresh view-api replica replays few stale versions.
+                    // Tidy up old values within about 10 minutes, so a newly started view has
+                    // little to skip over.
                     "segment.ms", String.valueOf(Duration.ofMinutes(10).toMillis()),
                     "min.cleanable.dirty.ratio", "0.2",
-                    // Keep tombstones long enough for every view replica to observe them.
+                    // Keep "removed" markers (tombstones) for a day, so every view sees them.
                     "delete.retention.ms", String.valueOf(Duration.ofHours(24).toMillis())));
 
     NewTopic ledger =
@@ -73,7 +77,8 @@ public final class TopicDefinitions {
             .configs(
                 Map.of(
                     "cleanup.policy", "delete",
-                    // One day of history was the requirement; one extra hour avoids an edge gap.
+                    // The requirement is one day of history; one extra hour avoids a gap at the
+                    // edge.
                     "retention.ms", String.valueOf(Duration.ofHours(25).toMillis()),
                     "segment.ms", String.valueOf(Duration.ofHours(1).toMillis()),
                     "min.insync.replicas", minIsr));
@@ -103,8 +108,8 @@ public final class TopicDefinitions {
         "segment.ms", String.valueOf(Duration.ofMinutes(10).toMillis()),
         "min.cleanable.dirty.ratio", "0.2",
         "delete.retention.ms", String.valueOf(Duration.ofHours(24).toMillis())));
-    // Samples are only interesting for seconds: compacted to the latest per service, and dropped
-    // after an hour so services that went away disappear.
+    // A CPU/memory sample is only interesting for a few seconds: keep the latest per service, and
+    // drop all of them after an hour, so services that stopped disappear.
     NewTopic metrics = new NewTopic(Topics.METRICS, 1, rf).configs(Map.of(
         "cleanup.policy", "compact,delete",
         "retention.ms", String.valueOf(Duration.ofHours(1).toMillis()),

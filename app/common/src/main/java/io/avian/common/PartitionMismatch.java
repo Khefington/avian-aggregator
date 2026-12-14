@@ -1,6 +1,9 @@
 package io.avian.common;
 
-/** Thrown (and not retried) when existing topics don't have the configured partition count. */
+/**
+ * The error raised when existing topics have a different number of lanes than configured. Retrying
+ * can't fix it, so services stop.
+ */
 public final class PartitionMismatch extends IllegalStateException {
   PartitionMismatch(String message) {
     super(message);
