@@ -54,7 +54,9 @@ The words the code and docs use. Each Kafka term comes first, then what it means
   when its marker arrives, so "before" and "after" are decided by position, not by a clock.
 - **Generation**: the period between two clears, numbered by the clear's id (`resetGen`). Every
   record is stamped with the generation it was sent in, so a record from before a clear is
-  recognised and thrown away even if it arrives late.
+  recognised and thrown away even if it arrives late. Every total on an aggregate topic records the
+  generation it was counted in (`generation`), so a view hides totals from before a clear as soon
+  as the clear is committed, without waiting for each partition.
 - **Retained species**: species a clear was told to keep (`retainSpecies`); their totals carry into
   the new generation instead of being removed.
 - **Hexagon (H3 cell)**: one tile of the map grid (Uber H3, resolution 4, about 1,770 km²).

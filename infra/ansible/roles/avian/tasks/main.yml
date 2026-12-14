@@ -119,7 +119,7 @@
         set -a
         . {{ avian_install_dir }}/avian.env
         set +a
-        docker stack config -c {{ avian_install_dir }}/stack.yml \
+        AVIAN_IMAGE_ID=check docker stack config -c {{ avian_install_dir }}/stack.yml \
           -c {{ avian_install_dir }}/stack.extra.yml > {{ avian_install_dir }}/stack.merged.yml
       args:
         executable: /bin/bash
@@ -130,6 +130,10 @@
         set -a
         . {{ avian_install_dir }}/avian.env
         set +a
+        # A new build under the same tag changes this ID, which changes the services' spec, so
+        # Swarm replaces their containers (the tag alone wouldn't, with --resolve-image never).
+        AVIAN_IMAGE_ID="$(docker image inspect -f '{{ '{{' }}.Id{{ '}}' }}' "${AVIAN_IMAGE:-{{ avian_image }}}")"
+        export AVIAN_IMAGE_ID
         docker stack deploy --detach=true --resolve-image never --prune \
           -c {{ avian_install_dir }}/stack.yml -c {{ avian_install_dir }}/stack.extra.yml \
           {{ avian_stack_name }}

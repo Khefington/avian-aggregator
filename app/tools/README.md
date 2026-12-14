@@ -114,15 +114,22 @@ simulated tags (same bird in every run, continuous paths); and the rate math.
 
 ### Clearing under load
 
-A clear waits only for each partition to read up to its clear marker: records ahead of the marker
-that the clear will erase are skipped, not counted (`ClearsAhead` in the aggregator). Measured on
-the 2-vCPU dev cluster (2 aggregators, 2 views) right after a 45-second scenario at 4,000
-sightings/s, more than this machine can count:
+The map clears as soon as the clear is committed: each view hides every total from before it, using
+the generation each total was counted in (`ClearFilter`). The aggregator partitions then apply
+their clear markers in the background; records ahead of a marker that the clear will erase are
+skipped, not counted (`ClearsAhead`), and anything from before the clear they send meanwhile is
+ignored by the views. Measured on the 2-vCPU dev cluster (2 aggregators, 2 views) right after a
+45-second scenario at 4,000 sightings/s, more than this machine can count, with 110,000 records
+waiting in Kafka:
 
-| Situation when Clear was pressed | All 48 partitions cleared after |
+| After Clear was pressed | |
 |---|---|
-| 89,000 records waiting in Kafka | 6.5 s |
-| Both aggregators just killed and restarted (state restored from changelogs) | 13.4 s |
+| Map empty on the view that sent the clear | 0.2 s |
+| Map empty on the other view | 0.6 s |
+| All 48 aggregate partitions applied the clear | 5.2 s |
+
+Nothing from before the clear reappeared on either view while the partitions caught up, and a
+clear that retained two species showed exactly their earlier totals on both views throughout.
 
 ### How much data can it take?
 

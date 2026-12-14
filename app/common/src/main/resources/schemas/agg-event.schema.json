@@ -236,6 +236,11 @@
     },
     "zone": {
       "$ref": "#/definitions/Zone"
+    },
+    "generation": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The generation (clear id, 0 before any clear) the total was counted in; carried totals have the new generation."
     }
   },
   "required": [

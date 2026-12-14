@@ -180,8 +180,11 @@ build_images() {
   say "4/6 Images: building ${APP_IMAGE} (5-10 min on 1-2 CPU) and pulling ${KAFKA_IMAGE}"
   $SUDO docker buildx version >/dev/null 2>&1 \
     || die "Docker's buildx plugin is missing (needed for BuildKit). Install docker-buildx-plugin."
-  if $SUDO docker image inspect "$APP_IMAGE" >/dev/null 2>&1 && [[ "${REBUILD:-0}" != 1 ]]; then
-    note "Already built. Set REBUILD=1 to rebuild after code changes."
+  # Always build: Docker's layer cache makes an unchanged build take seconds, and a changed one
+  # must never be skipped. The deploy step passes the image ID to the services, so Swarm replaces
+  # the containers whenever the image changed.
+  if [[ "${NO_BUILD:-0}" == 1 ]] && $SUDO docker image inspect "$APP_IMAGE" >/dev/null 2>&1; then
+    note "NO_BUILD=1: using the existing ${APP_IMAGE}"
   else
     $SUDO env DOCKER_BUILDKIT=1 docker build -t "$APP_IMAGE" "$ROOT/app"
   fi

@@ -77,9 +77,10 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
     this.historyChild = historyChild;
   }
 
-  /** Sends the new total for one key to the aggregate sink, where the views pick it up. */
+  /** Sends a key's new total to the aggregate sink, stamped with the generation it belongs to. */
   protected void forwardTotal(String key, Object value, long timestamp) {
-    ctx.forward(new Record<>(key, value, timestamp), aggChild);
+    Object stamped = value instanceof AggEvent a ? a.inGeneration(chain.current()) : value;
+    ctx.forward(new Record<>(key, stamped, timestamp), aggChild);
   }
 
   @Override
@@ -175,6 +176,8 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
     // before it sees any totals carried into the new generation.
     HistoryEvent start = HistoryEvent.reset(resetId, msg.timestamp());
     forwardHistory(start, msg.timestamp());
+    chain = chain.append(marker); // first, so carried totals are stamped with the new generation
+    generation.put(CHAIN, chain);
     int cleared = 0;
     int carried = 0;
     for (KeyValue<String, V> kv : all) {
@@ -188,8 +191,6 @@ abstract class AbstractGenerationalCounter<V> implements Processor<String, RawEv
         cleared++;
       }
     }
-    chain = chain.append(marker);
-    generation.put(CHAIN, chain);
     int partition = ctx.recordMetadata().map(RecordMetadata::partition).orElse(-1);
     ctx.forward(new Record<>(AggEvent.resetKey(partition),
         AggEvent.reset(resetId, partition, cleared), msg.timestamp()), aggChild);

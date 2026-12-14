@@ -7,41 +7,40 @@ import io.avian.common.model.Track;
 import io.avian.common.model.Zone;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The globe's live layers: tagged birds' tracks (with their planned routes) and the zones the
- * scenario player published. Filled from avian.tracks.agg and avian.zones.agg; a Clear's tombstones
- * remove them like any other key.
+ * scenario player published. Filled from avian.tracks.agg and avian.zones.agg. A Clear hides them
+ * the moment it is committed (see ClearFilter); its tombstones later remove them like any other key.
  */
 public final class LiveLayers {
-  private final Map<String, Track> tracks = new ConcurrentHashMap<>();
-  private final Map<String, Zone> zones = new ConcurrentHashMap<>();
-  private final DirtyKeys dirtyTracks = new DirtyKeys();
-  private final DirtyKeys dirtyZones = new DirtyKeys();
+  private final StampedMap<Track> tracks = new StampedMap<>(Track::species);
+  private final StampedMap<Zone> zones = new StampedMap<>(z -> null);
 
   /** True if the record belongs to one of these layers (and was applied). */
-  boolean apply(String topic, String key, AggEvent event) {
+  boolean apply(String topic, String key, AggEvent event, ClearFilter filter) {
     if (Topics.TRACKS_AGG.equals(topic)) {
       if (event == null) {
         tracks.remove(key);
       } else if (event.type() == AggEventType.TRACK) {
-        tracks.put(key, event.track());
+        tracks.put(key, event.track(), event.generation(), filter);
       }
-      dirtyTracks.add(key);
       return true;
     }
     if (Topics.ZONES_AGG.equals(topic)) {
       if (event == null) {
         zones.remove(key);
       } else if (event.type() == AggEventType.ZONE) {
-        zones.put(key, event.zone());
+        zones.put(key, event.zone(), event.generation(), filter);
       }
-      dirtyZones.add(key);
       return true;
     }
     return false;
+  }
+
+  /** Removes the tracks and zones a newly committed Clear hides; returns how many. */
+  int purge(ClearFilter filter) {
+    return tracks.purge(filter) + zones.purge(filter);
   }
 
   public Collection<Track> tracks() {
@@ -62,11 +61,11 @@ public final class LiveLayers {
 
   /** Removes and returns the tag ids whose tracks changed since the last call. */
   List<String> drainDirtyTracks() {
-    return dirtyTracks.drain();
+    return tracks.drainDirty();
   }
 
   /** Removes and returns the zone ids that changed since the last call. */
   List<String> drainDirtyZones() {
-    return dirtyZones.drain();
+    return zones.drainDirty();
   }
 }

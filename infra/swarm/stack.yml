@@ -130,6 +130,8 @@ services:
       # fence a zombie copy and abort its half-finished transaction.
       INSTANCE_ID: "{{.Task.Slot}}"
       NODE_NAME: "{{.Node.Hostname}}"   # which machine, for the CPU/memory figures
+      # the image ID: a new build changes it, so Swarm replaces the containers
+      AVIAN_IMAGE_ID: ${AVIAN_IMAGE_ID:-unknown}
     volumes:
       - ${AVIAN_DATA_ROOT:-/srv/avian}/inbox:/data/inbox
     networks: [avian]
@@ -150,6 +152,8 @@ services:
     environment:
       INSTANCE_ID: "{{.Task.Slot}}"
       NODE_NAME: "{{.Node.Hostname}}"
+      # the image ID: a new build changes it, so Swarm replaces the containers
+      AVIAN_IMAGE_ID: ${AVIAN_IMAGE_ID:-unknown}
       <<: *app-env
       STREAMS_STATE_DIR: /tmp/kafka-streams
       STREAMS_STANDBY_REPLICAS: "1"
@@ -178,6 +182,8 @@ services:
       <<: *app-env
       INSTANCE_ID: "{{.Task.Slot}}"
       NODE_NAME: "{{.Node.Hostname}}"   # which machine, for the CPU/memory figures
+      # the image ID: a new build changes it, so Swarm replaces the containers
+      AVIAN_IMAGE_ID: ${AVIAN_IMAGE_ID:-unknown}
       INGEST_URL: http://ingest:8080
       # Heap gets half the container; the embedded history database (DuckDB) is native memory.
       JAVA_OPTS: "-XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError"

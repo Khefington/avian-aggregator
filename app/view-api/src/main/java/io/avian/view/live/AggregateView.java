@@ -9,6 +9,7 @@ import io.avian.common.model.AggEventType;
 import io.avian.common.model.AggKey;
 import io.avian.common.model.CellCount;
 import io.avian.common.model.EffortCount;
+import io.avian.common.model.ResetChain;
 import io.avian.common.model.ResetMarker;
 import io.avian.view.ViewConfiguration;
 import io.dropwizard.lifecycle.Managed;
@@ -17,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The live map (sightings per hexagon and species, effort per hexagon), kept in memory by every
@@ -27,20 +30,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * has the same map and a browser sees the same thing whichever copy answers.
  */
 public final class AggregateView implements Managed {
+  private static final Logger LOG = LoggerFactory.getLogger(AggregateView.class);
 
   private final ViewConfiguration cfg;
-  private final Map<String, CellCount> cells = new ConcurrentHashMap<>();
-  private final Map<String, EffortCount> effort = new ConcurrentHashMap<>();
-  private final DirtyKeys dirtyCells = new DirtyKeys();
-  private final DirtyKeys dirtyEffort = new DirtyKeys();
+  private final StampedMap<CellCount> cells = new StampedMap<>(CellCount::species);
+  private final StampedMap<EffortCount> effort = new StampedMap<>(e -> null);
   private final LiveLayers layers = new LiveLayers();
   private final Map<String, Long> partitionResetIds = new ConcurrentHashMap<>();
   private final AtomicBoolean resetSinceLastDrain = new AtomicBoolean();
 
   private AggregateConsumer consumer;
   private ControlFollower control;
-  // A clear this view just published, until its ControlFollower has read it back from Kafka.
-  private volatile ResetMarker published;
+  private volatile ViewClears clears = new ViewClears(ResetChain::empty, 0);
+  private long shownGeneration; // the generation the totals were last filtered for
   private volatile long lastUpdateAtMs;
 
   public AggregateView(ViewConfiguration cfg) {
@@ -54,6 +56,8 @@ public final class AggregateView implements Managed {
 
     control = new ControlFollower(kafka, "view-" + cfg.getInstanceId()).start();
     control.awaitCaughtUp(kafka.startupTimeout());
+    clears = new ViewClears(control::chain, control.currentResetId());
+    shownGeneration = control.currentResetId();
     consumer = new AggregateConsumer(kafka, cfg.getInstanceId(), this);
     consumer.start();
   }
@@ -79,26 +83,37 @@ public final class AggregateView implements Managed {
       }
       return;
     }
-    if (layers.apply(topic, key, event)) {
-      lastUpdateAtMs = System.currentTimeMillis();
-      return;
-    }
-    if (Topics.EFFORT_AGG.equals(topic)) {
-      if (event == null) {
-        effort.remove(key);
-      } else if (event.type() == AggEventType.EFFORT) {
-        effort.put(key, event.effort());
+    synchronized (this) { // a Clear's purge must not run between the filter check and the store
+      ClearFilter f = applyClears();
+      if (!layers.apply(topic, key, event, f)) {
+        StampedMap<?> target = Topics.EFFORT_AGG.equals(topic) ? effort : cells;
+        if (event == null) {
+          target.remove(key);
+        } else if (event.type() == AggEventType.EFFORT) {
+          effort.put(key, event.effort(), event.generation(), f);
+        } else if (event.type() == AggEventType.COUNT) {
+          cells.put(key, event.count(), event.generation(), f);
+        }
       }
-      dirtyEffort.add(key);
-    } else {
-      if (event == null) {
-        cells.remove(key);
-      } else if (event.type() == AggEventType.COUNT) {
-        cells.put(key, event.count());
-      }
-      dirtyCells.add(key);
     }
     lastUpdateAtMs = System.currentTimeMillis();
+  }
+
+  /**
+   * Brings the filter up to date with the committed Clears. When there is a new one, every total it
+   * hides is removed at once and browsers are sent a fresh snapshot, so the map clears straight away
+   * on every view, while the aggregator partitions catch up in the background. Called for every
+   * record, on every broadcast tick, and when this view publishes a Clear.
+   */
+  synchronized ClearFilter applyClears() {
+    ClearFilter f = clears.filter();
+    if (f.current() != shownGeneration) {
+      shownGeneration = f.current();
+      int removed = cells.purge(f) + effort.purge(f) + layers.purge(f);
+      resetSinceLastDrain.set(true);
+      LOG.info("Clear {} applied to this view: {} totals hidden", f.current(), removed);
+    }
+    return f;
   }
 
   // What the page reads
@@ -138,28 +153,22 @@ public final class AggregateView implements Managed {
 
   /** The latest Clear requested (in the order they were sent), 0 if never cleared. */
   public long currentResetId() {
-    ResetMarker m = latestClear();
+    ResetMarker m = clears.latest();
     return m == null ? 0 : m.resetId();
   }
 
   /** Species the current Clear retained (empty if it cleared everything or there was none). */
   public List<String> currentRetain() {
-    ResetMarker m = latestClear();
+    ResetMarker m = clears.latest();
     return m == null ? List.of() : m.retainSpecies();
   }
 
   /** Called as soon as this view publishes a clear, so its progress shows from the first moment. */
   public void published(ResetMarker clear) {
-    published = clear;
+    clears.published(clear);
+    applyClears();
   }
 
-  private ResetMarker latestClear() {
-    ResetMarker p = published;
-    if (p != null && control.chain().markers().stream().noneMatch(m -> m.resetId() == p.resetId())) {
-      return p; // not read back from avian.control yet
-    }
-    return control.latest();
-  }
 
   /**
    * How many aggregate partitions (sightings, effort, tracks, zones) have finished applying the
@@ -176,12 +185,12 @@ public final class AggregateView implements Managed {
 
   /** Removes and returns the hexagon/species keys changed since the last call. */
   public List<String> drainDirtyCells() {
-    return dirtyCells.drain();
+    return cells.drainDirty();
   }
 
   /** Removes and returns the effort hexagons changed since the last call. */
   public List<String> drainDirtyEffort() {
-    return dirtyEffort.drain();
+    return effort.drainDirty();
   }
 
   public boolean drainResetFlag() {

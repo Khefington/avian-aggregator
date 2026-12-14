@@ -244,11 +244,25 @@ classDiagram
     }
     class AggregateView {
       ~apply(topic, key, event)
+      ~applyClears() ClearFilter
+      +published(clear)
       +drainDirtyCells()
       +drainResetFlag()
     }
+    class ViewClears {
+      ~filter() ClearFilter
+      ~latest() ResetMarker
+    }
+    class ClearFilter {
+      ~shows(generation, species) boolean
+    }
+    class StampedMap~V~ {
+      ~put(key, value, generation, filter)
+      ~purge(filter) int
+    }
     class LiveLayers {
-      ~apply(topic, key, event) boolean
+      ~apply(topic, key, event, filter) boolean
+      ~purge(filter) int
     }
     class LiveUpdates {
       +subscribe(sink, sse)
@@ -288,6 +302,12 @@ classDiagram
   ApiResource --> ResetPublisher
   AggregateConsumer --> AggregateView
   AggregateView --> LiveLayers
+  AggregateView --> ViewClears
+  AggregateView --> StampedMap
+  LiveLayers --> StampedMap
+  ViewClears --> ControlFollower
+  ViewClears --> ClearFilter
+  StampedMap --> ClearFilter
   LiveUpdates --> AggregateView
   LiveUpdates --> DiffBuilder
   LiveUpdates --> StreamClients
@@ -299,6 +319,11 @@ How the Clear button empties every view. A clear isn't a Kafka feature: it is an
 the clear marker, written into every partition in one transaction. Each partition applies it when
 the marker arrives, so "before" and "after" are decided by position in the partition, not by a
 clock.
+
+The map doesn't wait for that. Every total on an aggregate topic records the generation it was
+counted in, so each view hides the totals the clear removes as soon as the clear is committed
+(within half a second, on every view, for every partition at once). The partitions catch up in the
+background, and anything from before the clear that they send meanwhile is ignored (ClearFilter).
 
 ```mermaid
 sequenceDiagram
@@ -320,7 +345,12 @@ sequenceDiagram
   RP->>K1: clear marker into every partition
   RP->>KC: clear record
   Note over RP,KC: one transaction: every partition gets the marker, or none does
-  API->>AV: published(clear): progress shows at once
+  API->>AV: published(clear): this view applies it at once
+
+  KC->>AV: the view's ControlFollower sees the committed clear
+  LU->>AV: applyClears() on every tick (every 500 ms)
+  Note over AV: ClearFilter.shows() decides by each total's generation:<br/>totals the clear removes are purged from every layer at once,<br/>and late ones from before the clear are ignored
+  LU->>LU: broadcast a fresh "snapshot" to every browser
 
   KC->>GC: the aggregator's ControlFollower sees the committed clear
   Note over GC: until the marker arrives, ClearsAhead.erases() skips records<br/>the clear will erase (species it doesn't retain), so a backlog<br/>is read, not counted
@@ -328,12 +358,10 @@ sequenceDiagram
   K1->>GC: process(msg) with the clear marker
   GC->>GC: reset(msg, marker)
   Note over GC: flushes old history buckets, then for each stored key:<br/>retained species: carry(...) into the new generation<br/>otherwise: delete it and forward a tombstone
-  GC->>K2: tombstones, carried totals, and a "partition cleared" record
+  GC->>K2: tombstones, carried totals (stamped with the new generation), "partition cleared"
 
   K2->>AV: apply(topic, key, event)
-  Note over AV: removes tombstoned keys and counts cleared partitions
-  LU->>AV: drainResetFlag()
-  LU->>LU: broadcast a fresh "snapshot" to every browser
+  Note over AV: removes tombstoned keys and counts cleared partitions<br/>(the banner's "aggregators catching up")
 
   KC->>CF: run(): sees the new clear
   RH->>CF: currentResetId()

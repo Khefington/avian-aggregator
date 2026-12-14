@@ -138,6 +138,7 @@ public final class LiveUpdates implements Managed {
 
   private void tick() {
     synchronized (lock) {
+      view.applyClears(); // hides out-of-date totals as soon as a Clear is committed
       boolean reset = view.drainResetFlag();
       List<String> changed = view.drainDirtyCells();
       List<String> changedEffort = view.drainDirtyEffort();

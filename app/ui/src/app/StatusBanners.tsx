@@ -11,14 +11,16 @@ interface Props {
 }
 
 /**
- * Messages under the top bar: a Clear in progress, a Clear that failed, or "viewing a past moment".
+ * Messages under the top bar: aggregators still applying a Clear, a Clear that failed, or "viewing a
+ * past moment".
  */
 export function StatusBanners({ reset, resetError, historyAt, history, onBackToLive }: Props) {
   return (
     <>
       {!reset.complete && (
-        <div className="banner" role="status">
-          Clearing: {reset.partitionsReset} of {reset.partitionCount} partitions done
+        <div className="banner" role="status"
+          title="The map was cleared as soon as the Clear was committed. Each aggregator partition is now applying its clear marker; anything it sends from before the Clear is ignored.">
+          Map cleared · aggregators catching up: {reset.partitionsReset} of {reset.partitionCount} partitions
         </div>
       )}
       {resetError && <div className="banner error" role="alert">{resetError}</div>}

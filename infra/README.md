@@ -87,8 +87,8 @@ What it does. Every step is skipped when it's already done, so re-running is saf
 | 1/6 base packages | `python3.12` (Rocky/RHEL) or `python3-venv` (Ubuntu), git, curl |
 | 2/6 Ansible | ansible-core 2.16 in `./.venv-ansible`, without touching system Python |
 | 3/6 Docker Engine | Docker CE from Docker's repo, using the same Ansible role production uses. On Rocky/RHEL it removes podman first. Adds you to the `docker` group. |
-| 4/6 images | builds `avian-aggregator/app:0.5.0` (one Maven build: UI, unit tests, house rules) and pulls `apache/kafka:4.3.2` |
-| 5/6 deploy | Ansible creates a one-node Swarm, labels, folders and the stack, then waits until the app answers |
+| 4/6 images | builds `avian-aggregator/app:0.5.0` (one Maven build: UI, unit tests, house rules) and pulls `apache/kafka:4.3.2`. Always runs, so changed code is picked up; unchanged code reuses Docker's cache. `NO_BUILD=1` skips it if the image exists |
+| 5/6 deploy | Ansible creates a one-node Swarm, labels, folders and the stack, then waits until the app answers. The image's ID is passed to every service (`AVIAN_IMAGE_ID`), so a rebuilt image under the same tag replaces the running containers |
 | warm-up | 15 s of simulated data, wait for it to drain, Clear, wait for the Clear |
 | 6/6 ready | prints the URL |
 
@@ -134,7 +134,7 @@ the warm-up. With 2 CPUs the cold run takes 34–40 s and warm runs about 20 s.
 | Port 8080 already in use | Add `avian_http_port=8090` under `[swarm:vars]` in `infra/ansible/inventory.lab-local.ini`, then re-run `up` |
 | Header says "reconnected N×", or the browser shows many `stream` requests | `curl -s localhost:8080/api/stats` → `stream.lastDropReason` says why. `sudo docker service ps avian_view avian_ingest` shows whether Swarm restarted a service (e.g. a failed health check under heavy load) |
 | Backlog keeps growing ("falling behind") | The scenario rate is above what this machine sustains; lower it. See [How much data can it take?](../app/tools/README.md#how-much-data-can-it-take) |
-| "Clear in progress" takes a while | Each partition applies a clear when its clear marker arrives, behind any backlog. Records the clear will erase are read and skipped rather than counted, so it takes about as long as reading the backlog (about 10,000 records/s on 2 vCPUs). Right after an aggregator restarts, its partitions first restore their state stores (seconds). `curl -s localhost:8080/api/stats` shows `reset.partitionsReset` of `partitionCount`; each aggregator's `/api/status` shows `skippedAheadOfClear` |
+| "Aggregators catching up" stays up a while | The map is already cleared; this only counts partitions still applying their clear marker, behind any backlog. Records the clear will erase are read and skipped rather than counted (about 10,000 records/s on 2 vCPUs), and anything older they send is ignored by the views. Right after an aggregator restarts, its partitions first restore their state stores (seconds). `curl -s localhost:8080/api/stats` shows `reset.partitionsReset` of `partitionCount`; each aggregator's `/api/status` shows `skippedAheadOfClear` |
 
 ---
 
