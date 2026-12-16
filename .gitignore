@@ -16,5 +16,10 @@ app/.dev/
 .github/
 infra/ansible/inventory.ini
 infra/ansible/inventory.lab-local.ini
+infra/ansible/lab-settings.yml
 images/
 offline/
+
+# Python bytecode
+__pycache__/
+*.pyc

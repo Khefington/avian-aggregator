@@ -44,6 +44,16 @@ record ScenarioBatch(List<SightingRow> sightings, List<String> sightingChecklist
     return !sightings.isEmpty() || !checklists.isEmpty() || !fixes.isEmpty();
   }
 
+  /** Every message in the batch: sightings, checklists, fixes, routes and zones. */
+  int messages() {
+    return sightings.size() + checklists.size() + fixes.size() + routes.size() + zones.size();
+  }
+
+  /** The messages that become inbox file lines in FILES mode: sightings, checklists and fixes. */
+  int fileMessages() {
+    return sightings.size() + checklists.size() + fixes.size();
+  }
+
   /** True if there are routes or zones, which go straight to Kafka in either mode. */
   boolean hasRoutesOrZones() {
     return !routes.isEmpty() || !zones.isEmpty();

@@ -21,7 +21,11 @@ The words the code and docs use. Each Kafka term comes first, then what it means
   view deliberately doesn't use one: every view instance reads every partition, so all views hold
   the same map.
 - **Consumer lag**: records in a partition that a consumer hasn't processed yet. The page shows
-  the aggregator's consumer lag as the "backlog".
+  the aggregators' consumer lag on all four input topics (sightings, checklists, tracks, zones) as
+  the "backlog", in messages.
+- **Message**: one Kafka record the scenario player or the ingest service sends: a sighting,
+  checklist, GPS fix, route or zone. The scenario panel's "This run" figures count messages; its
+  "Right now" figures and the top bar count sightings.
 - **Transaction**: several writes, to several partitions and topics, that become visible together
   or not at all. A reader using **read_committed** only sees committed transactions.
 - **Transactional id / fencing**: a fixed name for a producer. When a producer starts with a name

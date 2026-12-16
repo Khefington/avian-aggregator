@@ -1,0 +1,37 @@
+# Your lab's own settings, kept by lab.sh (it rewrites its inventory, but never this file).
+#
+#   cp infra/ansible/lab-settings.example.yml infra/ansible/lab-settings.yml
+#   (change values)
+#   bash infra/scripts/lab.sh apply
+#
+# apply re-deploys only: Swarm restarts just the services whose settings changed, then
+# "Applied configuration" shows what Swarm actually holds. Every setting, with its default, is in
+# roles/avian_common/defaults/main.yml (block CONFIGURATION).
+#
+# CPU, in cores, per container (each replica gets its own). Decimals are fine; "" = not set.
+#   limit:       the most the container may use (Linux CPU quota); Java sizes its threads to it.
+#   reservation: CPU Swarm keeps free for the container. If the machine can't, the task stays
+#                Pending, so on one machine keep the total of all reservations under its cores.
+aggregator_cpus_limit: ""
+aggregator_cpus_reservation: ""
+view_cpus_limit: ""
+view_cpus_reservation: ""
+ingest_cpus_limit: ""
+ingest_cpus_reservation: ""
+# The three brokers are separate services; changing a kafka_* value restarts all three together,
+# so Kafka is unavailable for a few seconds and the apps reconnect.
+kafka_cpus_limit: ""
+kafka_cpus_reservation: ""
+
+# Memory, per container. Java takes its share of the limit (heap 50-55%), so nothing else needs
+# changing. The lab's values are below; uncomment one to change it.
+# aggregator_memory_limit: 640M
+# view_memory_limit: 896M
+# ingest_memory_limit: 512M
+# kafka_memory_limit: 768M        # also set kafka_heap_opts to about half of it
+# kafka_heap_opts: -Xms384m -Xmx384m
+# aggregator_memory_reservation: ""
+
+# How many copies. Aggregators share the 12 partitions, so more than 12 adds nothing.
+# avian_aggregator_replicas: 2
+# avian_view_replicas: 1

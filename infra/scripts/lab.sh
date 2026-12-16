@@ -5,7 +5,9 @@
 # access and a user with sudo. Everything else (Docker, Ansible, the images) is installed here.
 #
 #   bash infra/scripts/lab.sh up        install everything, build the images, deploy, wait until ready
-#   bash infra/scripts/lab.sh test      the six acceptance tests (10-15 minutes)
+#   bash infra/scripts/lab.sh test      the seven acceptance tests (12-17 minutes)
+#   bash infra/scripts/lab.sh apply     re-deploy with infra/ansible/lab-settings.yml (CPU, memory,
+#                                       replicas); only services whose settings changed restart
 #   bash infra/scripts/lab.sh status    services and the URL
 #   bash infra/scripts/lab.sh down      remove the stack (keeps data); `down --wipe` deletes data too
 #   bash infra/scripts/lab.sh bundle    build the offline bundle for the air-gapped production nodes
@@ -21,6 +23,7 @@ APP_IMAGE="avian-aggregator/app:${VERSION}"
 KAFKA_IMAGE="apache/kafka:4.3.2"
 VENV="$ROOT/.venv-ansible"
 INVENTORY="$ROOT/infra/ansible/inventory.lab-local.ini"
+SETTINGS="$ROOT/infra/ansible/lab-settings.yml"   # yours; see lab-settings.example.yml
 
 say()  { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
@@ -142,8 +145,13 @@ EOF
 }
 
 playbook() { # runs as root against this machine; no SSH, no become prompts
+  local mine=()
+  # your settings win over the lab profile (Ansible extra vars); a file of only comments is skipped
+  if [[ -f "$SETTINGS" ]] && grep -qvE '^[[:space:]]*(#|$)' "$SETTINGS"; then
+    mine=(-e "@$SETTINGS")
+  fi
   (cd "$ROOT/infra/ansible" && $SUDO env ANSIBLE_CONFIG="$ROOT/infra/ansible/ansible.cfg" \
-    "$VENV/bin/ansible-playbook" -i "$INVENTORY" "$@")
+    "$VENV/bin/ansible-playbook" -i "$INVENTORY" "${mine[@]}" "$@")
 }
 
 install_docker() {
@@ -273,8 +281,17 @@ cmd_up() {
 cmd_test() {
   [[ -f "$INVENTORY" ]] || die "Run 'bash infra/scripts/lab.sh up' first."
   check_sudo
-  say "Acceptance tests: clean, chaos, reset-midflight, history, scenario-tool, autoreset (10-15 minutes)"
+  say "Acceptance tests: clean, chaos, reset-midflight, history, scenario-tool, autoreset, throughput (12-17 minutes)"
   playbook loadtest.yml "$@"
+}
+
+cmd_apply() {
+  [[ -f "$INVENTORY" ]] || die "Run 'bash infra/scripts/lab.sh up' first."
+  [[ -f "$SETTINGS" ]] || note "No ${SETTINGS#"$ROOT"/} yet; copy lab-settings.example.yml to start."
+  check_sudo
+  NO_BUILD=1 build_images
+  deploy
+  print_url
 }
 
 cmd_status() {
@@ -302,10 +319,11 @@ main() {
   case "${1:-}" in
     up) cmd_up ;;
     test) shift; cmd_test "$@" ;;
+    apply) cmd_apply ;;
     status) cmd_status ;;
     down) shift; cmd_down "${1:-}" ;;
     bundle) cmd_bundle ;;
-    *) sed -n '2,13p' "$SELF"; exit 64 ;;
+    *) sed -n '2,15p' "$SELF"; exit 64 ;;
   esac
 }
 

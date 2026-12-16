@@ -34,12 +34,14 @@ import org.apache.kafka.common.serialization.StringSerializer;
 final class ScenarioKafkaSender {
   private final IngestConfiguration cfg;
   private final H3Cells cells;
+  private final SentMessages sent;
   private final Serializer<RawEvent> ser = JsonSerde.of(RawEvent.class).serializer();
   private KafkaProducer<String, byte[]> producer;
 
-  ScenarioKafkaSender(IngestConfiguration cfg, H3Cells cells) {
+  ScenarioKafkaSender(IngestConfiguration cfg, H3Cells cells, SentMessages sent) {
     this.cfg = cfg;
     this.cells = cells;
+    this.sent = sent;
   }
 
   void ensureStarted() {
@@ -55,6 +57,7 @@ final class ScenarioKafkaSender {
     try {
       sendRecords(b, gen);
       producer.commitTransaction();
+      sent.toKafka(b.messages());
     } catch (KafkaException e) {
       abortAndDrop();
       throw e;
@@ -72,6 +75,7 @@ final class ScenarioKafkaSender {
       producer.flush();
       ResetMarker marker = reset.get();
       producer.commitTransaction();
+      sent.toKafka(b.messages());
       return marker;
     } catch (KafkaException e) {
       abortAndDrop();

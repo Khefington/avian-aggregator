@@ -15,6 +15,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,33 +36,35 @@ public final class ScenarioRunner implements Managed {
   private final ScheduledExecutorService exec =
       Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "scenario-runner"));
   private final AtomicLong sentFixes = new AtomicLong();
-  /**
-   * Records sent per second, averaged over 5 seconds, the same way the view measures "processed per
-   * second".
-   */
+  private final SentMessages sent = new SentMessages();
+  private final RunMeter meter;
+  // sightings sent per second over 5 s, measured the way the view measures sightings processed
   private final RateWindow sentWindow = new RateWindow(5_000);
 
   // Run state: only changed by the runner's own thread (status() reads a separate copy).
   private ScheduledFuture<?> task;
   private ScenarioRun run;
-  /**
-   * The run that may still send; cleared by stop, so a step already under way can't restart a
-   * stopped run.
-   */
+  // the run that may still send; cleared by stop, so a step under way can't restart a stopped run
   private volatile String activeRunId;
   private volatile ScenarioStatus status = ScenarioStatus.idle(null, null);
+  private volatile boolean stepping; // a step is sending, possibly just after the run was stopped
 
-  public ScenarioRunner(IngestConfiguration cfg, FileIngester ingester) {
+  /** @param linesHandled inbox file lines the ingest service has handled so far */
+  public ScenarioRunner(IngestConfiguration cfg, FileIngester ingester, LongSupplier linesHandled) {
     this.ingester = ingester;
     H3Cells cells = new H3Cells(cfg.getH3Resolution());
-    this.sender = new ScenarioKafkaSender(cfg, cells);
-    this.output = new ScenarioOutput(sender, new ScenarioFileWriter(Path.of(cfg.getInboxRoot())));
+    this.sender = new ScenarioKafkaSender(cfg, cells, sent);
+    this.output = new ScenarioOutput(sender,
+        new ScenarioFileWriter(Path.of(cfg.getInboxRoot()), sent));
+    this.meter = RunMeter.forKafka(cfg, sent, linesHandled);
     this.oracle = new ScenarioOracle(cells);
     this.autoReset = new AutoResetter(cfg, oracle, output, sentFixes);
   }
 
   @Override
-  public void start() {}
+  public void start() {
+    meter.start(() -> status.running() || stepping);
+  }
 
   @Override
   public void stop() throws InterruptedException {
@@ -70,12 +73,15 @@ public final class ScenarioRunner implements Managed {
     exec.awaitTermination(10, TimeUnit.SECONDS);
     sender.close();
     autoReset.close();
+    meter.close();
   }
 
-  /** The sending rate is worked out now, not at the last step, so it drops when sending stalls. */
+  /** The rate and averages are worked out now, not at the last step, so they drop on a stall. */
   public ScenarioStatus status() {
     ScenarioStatus s = status;
-    return s.running() ? s.withSentPerSecond(Math.round(sentWindow.perSecond())) : s;
+    s = s.running() ? s.withSentPerSecond(Math.round(sentWindow.perSecond())) : s;
+    long sendingMs = s.running() ? System.currentTimeMillis() - s.startedAtMs() : s.elapsedMs();
+    return s.runId() == null ? s : s.withMessages(meter.current(sendingMs));
   }
 
   /** What the map must show once this run's records are all counted (see ScenarioOracle). */
@@ -108,6 +114,7 @@ public final class ScenarioRunner implements Managed {
     activeRunId = run.runId();
     status = ScenarioStatus.started(run.runId(), settings, run.startedAtMs(),
         mode == ScenarioMode.KAFKA ? ingester.currentResetId() : null, autoReset.view());
+    meter.begin(run.startedAtMs());
     long period = mode == ScenarioMode.KAFKA ? 100 : 1000;
     task = exec.scheduleAtFixedRate(() -> tickSafely(mode), period, period, TimeUnit.MILLISECONDS);
     LOG.info("Scenario {} started: {} at {} sightings/s{}{}", run.runId(), mode, settings.rate(),
@@ -132,6 +139,7 @@ public final class ScenarioRunner implements Managed {
   }
 
   private void tickSafely(ScenarioMode mode) {
+    stepping = true;
     try {
       tick(mode);
     } catch (Exception e) {
@@ -142,6 +150,8 @@ public final class ScenarioRunner implements Managed {
       }
       status = s.withError("Scenario stopped by an error: " + e);
       stopRun("error");
+    } finally {
+      stepping = false;
     }
   }
 

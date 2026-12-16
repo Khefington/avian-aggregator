@@ -123,6 +123,29 @@ core). After that, the first timed run took 65 s and the next one 30 s. **One CP
 one-minute target on the first run, even after the warm-up; two CPUs do.** Use `WARMUP=0` to skip
 the warm-up. With 2 CPUs the cold run takes 34–40 s and warm runs about 20 s.
 
+#### Step 5. Experiment with CPU and memory
+
+Each service's CPU and memory limits and reservations, and the replica counts, can be changed and
+applied with one command. Swarm restarts only the services whose settings changed:
+
+```bash
+cp infra/ansible/lab-settings.example.yml infra/ansible/lab-settings.yml   # once; then edit it
+bash infra/scripts/lab.sh apply
+```
+
+`lab-settings.yml` is yours: `lab.sh` never rewrites it, and its values win over the lab profile.
+Run a scenario after each change and compare **Avg sent** and **Avg processed** in the scenario
+panel. Things to know:
+
+- A **limit** caps a container; a **reservation** keeps CPU or memory free for it. Swarm leaves a
+  task Pending if the machine can't meet its reservations, so on one machine keep their total
+  below its cores and memory.
+- A CPU limit above the machine's cores is rejected; the old container keeps running (`sudo docker
+  service ps avian_aggregator` shows why).
+- Java sizes its heap from the memory limit, so nothing else needs changing.
+- Changing a `kafka_*` value restarts all three brokers together: Kafka is unavailable for a few
+  seconds and the apps reconnect.
+
 #### If something goes wrong
 
 | Symptom | Fix |
@@ -325,7 +348,8 @@ Both services can be turned off: `avian_schema_registry_enabled=false`,
 Everything an operator tunes is in one block, **CONFIGURATION**, in
 `infra/ansible/roles/avian_common/defaults/main.yml`. Override any value in `group_vars/all.yml`
 (site-wide) or in the inventory (per environment, as the lab profile does), then re-run
-`ansible-playbook site.yml`. The deploy writes `avian.env` and `stack.extra.yml` to `/opt/avian`,
+`ansible-playbook site.yml`. In the lab, use `infra/ansible/lab-settings.yml` and `lab.sh apply`
+([Step 5](#step-5-experiment-with-cpu-and-memory)). The deploy writes `avian.env` and `stack.extra.yml` to `/opt/avian`,
 validates the merged stack, and prints **Applied configuration**: the settings plus what Swarm
 actually holds for each service.
 

@@ -187,7 +187,13 @@ classDiagram
     class ScenarioRunner {
       +startRun(req)
       +stopRun(reason)
+      +status() ScenarioStatus
       -tick(mode)
+    }
+    class RunMeter {
+      ~begin(startedAtMs)
+      ~observe(atMs, waiting, sending)
+      ~current(sendingMs) RunThroughput
     }
     class ScenarioOutput {
       ~send(mode, runId, b, gen) int
@@ -288,6 +294,7 @@ classDiagram
   FileProcessor --> SourceHandler
   FileProcessor --> IngestProducer
   ScenarioRunner --> ScenarioOutput
+  ScenarioRunner --> RunMeter
   ControlFollower --> ResetChain
   AggregatorTopology --> SightingCountProcessor
   AbstractGenerationalCounter <|-- SightingCountProcessor

@@ -18,9 +18,11 @@ import java.util.Locale;
  */
 final class ScenarioFileWriter {
   private final Path inboxRoot;
+  private final SentMessages sent;
 
-  ScenarioFileWriter(Path inboxRoot) {
+  ScenarioFileWriter(Path inboxRoot, SentMessages sent) {
     this.inboxRoot = inboxRoot;
+    this.sent = sent;
   }
 
   /** Writes the batch's files and returns how many it wrote. */
@@ -38,6 +40,7 @@ final class ScenarioFileWriter {
       lines.add(ScenarioCsv.sighting(b.sightings().get(i), b.sightingChecklist().get(i)));
     }
     write(inboxRoot.resolve("sightings"), name, ScenarioCsv.SIGHTINGS_HEADER, lines);
+    sent.toFiles(b.fileMessages());
     return b.fixes().isEmpty() ? 2 : 3;
   }
 

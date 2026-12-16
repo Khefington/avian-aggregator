@@ -31,6 +31,9 @@ public class IngestConfiguration extends Configuration {
 
   @Min(0) @Max(15) private int h3Resolution = 4;
 
+  /** The aggregators' consumer group (their Kafka Streams application id), to read their backlog. */
+  @NotEmpty private String aggregatorGroupId = "avian-aggregator";
+
   @Min(100) private long pollIntervalMs = 1000;
 
   /**
@@ -69,6 +72,16 @@ public class IngestConfiguration extends Configuration {
   @JsonProperty
   public void setSources(List<SourceConfig> sources) {
     this.sources = sources;
+  }
+
+  @JsonProperty
+  public String getAggregatorGroupId() {
+    return aggregatorGroupId;
+  }
+
+  @JsonProperty
+  public void setAggregatorGroupId(String aggregatorGroupId) {
+    this.aggregatorGroupId = aggregatorGroupId;
   }
 
   @JsonProperty

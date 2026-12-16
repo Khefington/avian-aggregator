@@ -44,6 +44,12 @@ public final class IngestStats {
     return droppedByReset.get();
   }
 
+  /** Inbox file lines handled: sent on to Kafka, rejected, or dropped by a Clear. */
+  @JsonProperty
+  public long linesHandled() {
+    return accepted.get() + rejected.get() + droppedByReset.get();
+  }
+
   @JsonProperty
   public long transactions() {
     return transactions.get();

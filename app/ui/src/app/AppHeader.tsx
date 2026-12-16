@@ -54,11 +54,11 @@ export function AppHeader({ live, totals, speciesCount, viewing, behind, sending
           <dd>{viewing ? "–" : fmtRate.format(processed)}<small>/s</small></dd>
           {!viewing && sending !== null && (
             <small className="stat-sub">
-              of {fmtRate.format(sending)}/s sent{pct === null ? "" : ` · ${pct}%`}
+              sightings · of {fmtRate.format(sending)}/s sent{pct === null ? "" : ` · ${pct}%`}
             </small>
           )}
         </div>
-        <div title="Sighting records in Kafka not yet processed by the aggregator (consumer lag)">
+        <div title="Messages in Kafka the aggregators haven't processed yet, on all four input topics: sightings, checklists, tracks, zones (consumer lag)">
           <dt>Backlog</dt>
           <dd className={behind ? "warn" : undefined}>
             {viewing || backlog === null ? "–" : fmt.format(backlog)}

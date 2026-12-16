@@ -1,3 +1,5 @@
+import type { RunThroughput } from "./runThroughput";
+
 /** The totals for one species in one hexagon (same as CellCount on the server). */
 export interface CellCount {
   cell: string;
@@ -145,12 +147,10 @@ export interface ScenarioStatus {
   sentBirds: number;
   sentChecklists: number;
   sentMinutes: number;
-  /** Every record the run sent: sightings, checklists, GPS fixes, routes and zones. */
-  sentRecords: number;
-  /** sentRecords per second over the whole run; kept after the run stops, until the next starts. */
-  averagePerSecond: number;
   /** Sightings sent per second, averaged over 5 seconds (the same way as processedPerSecond). */
   sentPerSecond: number;
+  /** This run's averages in messages; absent before the first run. */
+  messages?: RunThroughput;
   filesWritten: number;
   /** Sighting files still waiting in the inbox: the FILES-mode part of the backlog. */
   inboxWaitingFiles?: number;
@@ -173,7 +173,7 @@ export interface ScenarioStatus {
 export interface Pipeline {
   /** Sightings counted per second by this view, averaged over 5 seconds. */
   processedPerSecond: number;
-  /** Sightings in Kafka that the aggregator hasn't counted yet; null if unknown. */
+  /** Messages in Kafka the aggregators haven't processed yet (all four input topics); null if unknown. */
   backlog: number | null;
   sampledAtMs: number;
 }

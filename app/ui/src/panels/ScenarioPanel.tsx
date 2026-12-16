@@ -3,6 +3,7 @@ import type { Pipeline } from "../data/types";
 import type { ScenarioState } from "../data/useScenario";
 
 const fmt = new Intl.NumberFormat();
+const secs = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const RATES = [1000, 5000, 10000, 20000];
 const DURATIONS = [
   { label: "Until stopped", s: 0 },
@@ -58,7 +59,7 @@ export function ScenarioPanel({ scenario, pipeline }: Props) {
     if (r.ok) setStatus(await r.json());
   };
 
-  const sent = status?.sentSightings ?? 0;
+  const m = status?.runId ? status.messages : undefined;
   const backlog = pipeline?.backlog ?? null;
   const waitingFiles = status?.inboxWaitingFiles ?? 0;
   const activeMode = running ? status?.mode : mode;
@@ -127,16 +128,42 @@ export function ScenarioPanel({ scenario, pipeline }: Props) {
         {running ? "Stop" : "Start"}
       </button>
 
+      <h3 className="readouts-title">Right now · sightings per second</h3>
       <dl className="readouts">
         <div><dt>Target</dt><dd>{fmt.format(running ? status!.targetRate : rate)}/s</dd></div>
-        <div><dt>Sent</dt><dd>{fmt.format(running ? status!.sentPerSecond : 0)}/s</dd></div>
-        <div><dt>Processed</dt><dd>{fmt.format(pipeline?.processedPerSecond ?? 0)}/s</dd></div>
-        <div><dt>Sent total</dt><dd>{fmt.format(sent)}</dd></div>
-        <div title="Every record the run sent (sightings, checklists, GPS fixes, routes, zones) divided by its running time. Kept until the next run starts.">
-          <dt>Run average</dt><dd>{status?.runId ? `${fmt.format(status.averagePerSecond)}/s` : "–"}</dd>
+        <div title="Sightings the player sent per second, averaged over the last 5 s">
+          <dt>Sent</dt><dd>{fmt.format(running ? status!.sentPerSecond : 0)}/s</dd>
         </div>
-        <div title="Sighting records in Kafka the aggregator hasn't processed yet (consumer lag)">
+        <div title="Sightings counted on the map per second, averaged over the last 5 s">
+          <dt>Processed</dt><dd>{fmt.format(pipeline?.processedPerSecond ?? 0)}/s</dd>
+        </div>
+      </dl>
+
+      <h3 className="readouts-title">This run · messages of every kind</h3>
+      <dl className="readouts">
+        <div title="Messages the run sent: sightings, checklists, GPS fixes, routes and zones">
+          <dt>Sent</dt><dd>{m ? fmt.format(m.sent) : "–"}</dd>
+        </div>
+        <div title={m && m.backlogAtStart > 0
+          ? `Includes ${fmt.format(m.backlogAtStart)} messages already waiting in Kafka when the run started`
+          : "Messages the aggregators have processed and committed since the run started"}>
+          <dt>Processed</dt><dd>{m ? fmt.format(m.processed) : "–"}</dd>
+        </div>
+        <div title="Messages in Kafka the aggregators haven't processed yet, on all four input topics (consumer lag)">
           <dt>Backlog in Kafka</dt><dd>{backlog === null ? "–" : fmt.format(backlog)}</dd>
+        </div>
+        <div title="Messages sent ÷ the time the run was sending. Kept until the next run starts.">
+          <dt>Avg sent</dt><dd>{m ? `${fmt.format(m.sentPerSecond)}/s` : "–"}</dd>
+        </div>
+        <div title={m?.caughtUp
+          ? "Messages processed ÷ the time from the start until the last one was processed. Final; kept until the next run starts."
+          : "Still catching up: messages processed so far ÷ time so far. Final once the backlog reaches 0."}>
+          <dt>Avg processed</dt>
+          <dd>{m ? `${fmt.format(m.processedPerSecond)}/s` : "–"}{m && !m.caughtUp && <small> …</small>}</dd>
+        </div>
+        <div title="From the start until the last message was processed">
+          <dt>Processing time</dt>
+          <dd>{m ? `${secs.format(m.processingMs / 1000)} s` : "–"}{m && !m.caughtUp && <small> …</small>}</dd>
         </div>
         {(status?.mode === "FILES" || waitingFiles > 0) && (
           <div title="Sighting files in the inbox that the ingester hasn't picked up yet">
@@ -155,8 +182,9 @@ export function ScenarioPanel({ scenario, pipeline }: Props) {
       {status && !running && status.stoppedReason && (
         <p className="sub">Last run {status.stoppedReason}: {fmt.format(status.sentSightings)} sightings sent.</p>
       )}
-      <p className="hint-text">Sent and processed are both 5-second averages, so they line up when
-        the cluster keeps pace. A growing backlog means the target is above what this hardware sustains.</p>
+      <p className="hint-text">Right now: 5-second averages, so sent and processed line up when the
+        cluster keeps pace; a growing backlog means the target is above what this hardware sustains.
+        This run: averages over the whole run. Processed is final once the backlog reaches 0.</p>
       {(error || status?.lastError) && <p className="error-text" role="alert">{error ?? status?.lastError}</p>}
     </section>
   );

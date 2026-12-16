@@ -155,6 +155,22 @@ counted totals:
 | 5,000/s | ~5,080/s | 4k–8k (about 1–2 s) | keeps up |
 | 20,000/s | ~7,600/s (38%) | grows ~12k/s | falls behind; drains after the run, counts still exact |
 
+The scenario panel's **This run** section measures each run in messages of every kind (about 1.3
+messages per sighting: checklists, GPS fixes, routes and zones on top): **Avg sent** is messages
+sent ÷ sending time, **Avg processed** is messages processed ÷ the time from the start until the
+last one was committed (`RunMeter`). Checked against the map's own totals, timed independently:
+
+| Run (2 vCPU, everything on one machine) | Avg sent | Avg processed | Panel's processing time vs independent |
+|---|---|---|---|
+| Direct to Kafka, 6,000 sightings/s for 30 s | 6,717/s | 2,457/s (205,278 in 83.5 s) | +0.06 s (0.1%) |
+| Files to inbox, 3,000 sightings/s for 20 s | 3,952/s | 3,190/s (79,290 in 24.9 s) | +0.14 s (0.6%) |
+
+Every message sent was processed exactly once in both. On one machine the sender and the
+aggregators share the CPUs: in the first run the aggregators processed about 500 messages/s while
+sending and about 4,500/s once it stopped. CPU limits and reservations
+([lab settings](../../infra/README.md#step-5-experiment-with-cpu-and-memory)) let you try other
+splits.
+
 So plan on about **5,000 sightings/s sustained on 2 vCPUs**. A 10-second burst
 shows a much higher figure, but it measures catching up afterwards, not a sustained rate. On
 **1 CPU** expect well under that, and a freshly started cluster processes slowly

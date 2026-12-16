@@ -1,13 +1,12 @@
 package io.avian.view.live;
 
+import io.avian.common.ConsumerLag;
 import io.avian.common.Topics;
 import io.avian.common.metrics.RateWindow;
 import io.avian.common.model.CellCount;
 import io.avian.view.ViewConfiguration;
 import io.avian.view.payload.Pipeline;
 import io.dropwizard.lifecycle.Managed;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -15,11 +14,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.AdminClientConfig;
-import org.apache.kafka.clients.admin.ListOffsetsOptions;
-import org.apache.kafka.clients.admin.OffsetSpec;
-import org.apache.kafka.clients.consumer.OffsetAndMetadata;
-import org.apache.kafka.common.IsolationLevel;
-import org.apache.kafka.common.TopicPartition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,10 +24,8 @@ import org.slf4j.LoggerFactory;
  *   and averaged over 5 seconds. Kafka hands over committed work in bursts (one per aggregator
  *   commit), so a rate measured in the browser between single updates would jump between 0 and 3
  *   times the real value; this one is steady when the input is.
- * - Backlog: the aggregator's consumer lag, meaning sightings in Kafka it hasn't counted yet
- *   (Kafka's own tools report the same figure). While transactions are open it also counts their
- *   bookkeeping markers (at most one per partition per transaction), so it reads exactly 0 when
- *   nothing is happening.
+ * - Backlog: the aggregator's consumer lag on all four input topics (sightings, checklists,
+ *   tracks, zones), meaning messages in Kafka it hasn't processed yet (see ConsumerLag).
  */
 public final class PipelineMeter implements Managed {
   private static final Logger LOG = LoggerFactory.getLogger(PipelineMeter.class);
@@ -108,33 +100,11 @@ public final class PipelineMeter implements Managed {
   }
 
   private Long lag() {
-    try {
-      Map<TopicPartition, OffsetAndMetadata> committed = admin
-          .listConsumerGroupOffsets(cfg.getAggregatorGroupId())
-          .partitionsToOffsetAndMetadata().get(8, TimeUnit.SECONDS);
-      Map<TopicPartition, OffsetSpec> latestSpec = new HashMap<>();
-      Map<TopicPartition, OffsetSpec> earliestSpec = new HashMap<>();
-      for (int i = 0; i < cfg.getKafka().getPartitions(); i++) {
-        TopicPartition tp = new TopicPartition(Topics.RAW, i);
-        latestSpec.put(tp, OffsetSpec.latest());
-        earliestSpec.put(tp, OffsetSpec.earliest());
-      }
-      var ends = admin.listOffsets(latestSpec,
-          new ListOffsetsOptions(IsolationLevel.READ_COMMITTED)).all().get(8, TimeUnit.SECONDS);
-      var starts = admin.listOffsets(earliestSpec).all().get(8, TimeUnit.SECONDS);
-      long total = 0;
-      for (var e : ends.entrySet()) {
-        OffsetAndMetadata c = committed.get(e.getKey());
-        long from = c != null ? c.offset() : starts.get(e.getKey()).offset();
-        total += Math.max(0, e.getValue().offset() - from);
-      }
-      return total;
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      return null;
-    } catch (Exception e) {
-      LOG.debug("Lag query failed: {}", e.toString());
-      return null;
+    Long l = ConsumerLag.of(admin, cfg.getAggregatorGroupId(), Topics.RESETTABLE_INPUTS,
+        cfg.getKafka().getPartitions());
+    if (l == null) {
+      LOG.debug("Lag query failed");
     }
+    return l;
   }
 }

@@ -23,6 +23,11 @@ Scenarios
                    replica must match the sender's oracle exactly (after + retained species), the
                    history map at "now" must equal the live map, and the injected old-generation
                    data must be seen being dropped (or kept, for retained species)
+  throughput       a run in each mode, sent faster than it is processed: the scenario panel's
+                   averages must agree with an independent measurement. Processed must equal
+                   sent (plus any backlog at the start), the processing time must match when this
+                   script sees every sighting and checklist on the map, and the sending time must
+                   match this script's clock
   verify           compare the live map with an existing expected file (no reset, no generation)
   all              every scenario above except verify, in sequence
 
@@ -403,6 +408,66 @@ def scenario_tool(args):
                         all_ok, args.timeout)
 
 
+def scenario_throughput(args):
+    """The run's sent and processed averages must agree with an independent measurement."""
+    title = "throughput: a run's sent and processed averages match an independent measurement"
+    url = args.urls[0].rstrip("/")
+    all_ok = True
+    for mode in ("KAFKA", "FILES"):
+        reset(url)
+        wait_idle(url)
+        body = json.dumps({"mode": mode, "rate": args.throughput_rate,
+                           "durationSeconds": args.throughput_seconds, "seed": 11}).encode()
+        req = urllib.request.Request(url + "/api/scenario/start", data=body, method="POST",
+                                     headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=15).read()
+        posted = time.time()
+        sending_ended = map_done = None
+        deadline = posted + args.throughput_seconds + args.timeout * 3
+        st = m = None
+        while time.time() < deadline:
+            st = http_json(url + "/api/scenario")
+            m = st.get("messages") or {}
+            now = time.time()
+            if not st["running"] and sending_ended is None:
+                sending_ended = now
+            t = stats(url)["totals"]
+            # independent end of processing: every sighting and checklist sent is on the map
+            if sending_ended and map_done is None and t["sightings"] == st["sentSightings"] \
+                    and t["checklists"] == st["sentChecklists"]:
+                map_done = now
+            if map_done and m.get("caughtUp"):
+                break
+            time.sleep(0.1)
+        if not (map_done and m and m.get("caughtUp")):
+            print("  %-6s did not finish within the deadline (map done: %s, caught up: %s)"
+                  % (mode, bool(map_done), bool(m and m.get("caughtUp"))))
+            all_ok = False
+            continue
+        indep_ms = map_done * 1000.0 - st["startedAtMs"]
+        indep_send_s = sending_ended - posted
+        checks = [
+            ("processed == sent + backlog at start (exactly once)",
+             m["processed"] == m["sent"] + m["backlogAtStart"]),
+            ("processing time within max(1 s, 3%%) of the map's: %+.2f s"
+             % ((m["processingMs"] - indep_ms) / 1000.0),
+             abs(m["processingMs"] - indep_ms) <= max(1000.0, 0.03 * indep_ms)),
+            ("sending time within max(1 s, 5%%) of this script's clock: %+.2f s"
+             % (st["elapsedMs"] / 1000.0 - indep_send_s),
+             abs(st["elapsedMs"] / 1000.0 - indep_send_s) <= max(1.0, 0.05 * indep_send_s)),
+        ]
+        print("  %-6s target %d sightings/s for %ds: sent %d messages at %d/s, processed %d at %d/s "
+              "in %.2fs (map: %.2fs)" % (mode, args.throughput_rate, args.throughput_seconds,
+                                         m["sent"], m["sentPerSecond"], m["processed"],
+                                         m["processedPerSecond"], m["processingMs"] / 1000.0,
+                                         indep_ms / 1000.0))
+        for name, ok in checks:
+            print("           %s %s" % ("ok  " if ok else "FAIL", name))
+            all_ok = all_ok and ok
+    return print_result(title, {url: 0.0} if all_ok else {}, {} if all_ok else {url: "see above"},
+                        all_ok, args.timeout)
+
+
 def oracle_comparable(doc):
     cells = {k: (v["sightings"], v["birds"]) for k, v in doc["cells"].items()}
     for cell, v in doc.get("effort", {}).items():
@@ -554,7 +619,8 @@ def scenario_verify(args):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("scenario", choices=["clean", "chaos", "reset-midflight", "history",
-                                        "scenario-tool", "autoreset", "verify", "all"])
+                                        "scenario-tool", "autoreset", "throughput", "verify",
+                                        "all"])
     p.add_argument("--url", dest="urls", action="append",
                    help="view-api base URL; repeat to check several replicas")
     p.add_argument("--inbox", default="/srv/avian/inbox", help="inbox root as seen by this script")
@@ -570,6 +636,9 @@ def main():
     p.add_argument("--h3-res", type=int, default=4)
     p.add_argument("--scenario-rate", type=int, default=5000, help="scenario-tool: sightings/s")
     p.add_argument("--scenario-seconds", type=int, default=10, help="scenario-tool: run length")
+    p.add_argument("--throughput-rate", type=int, default=6000,
+                   help="throughput: sightings/s (above what 2 vCPUs keep up with, so it catches up)")
+    p.add_argument("--throughput-seconds", type=int, default=20, help="throughput: run length")
     p.add_argument("--expected", help="expected file for the verify scenario")
     p.add_argument("--restart-cmd", default="",
                    help="shell command that restarts the killed aggregator (Swarm does this itself)")
@@ -591,8 +660,10 @@ def main():
             "history": lambda: scenario_history(args),
             "scenario-tool": lambda: scenario_tool(args),
             "autoreset": lambda: scenario_autoreset(args),
+            "throughput": lambda: scenario_throughput(args),
             "verify": lambda: scenario_verify(args)}
-    order = ["clean", "chaos", "reset-midflight", "history", "scenario-tool", "autoreset"] \
+    order = ["clean", "chaos", "reset-midflight", "history", "scenario-tool", "autoreset",
+             "throughput"] \
         if args.scenario == "all" else [args.scenario]
     if "chaos" in order and not args.kill_cmd:
         raise SystemExit("chaos needs --kill-cmd")

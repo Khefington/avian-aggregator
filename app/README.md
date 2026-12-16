@@ -98,7 +98,7 @@ effort (the oracle) next to them. Use `--no-effort` for sightings only.
 | `GET /api/resources` | CPU and memory: app totals, machine totals (each machine once) and every instance's last sample |
 | `GET /api/history/timeline?from=&to=&points=&fit=true` | Activity per step and Clear markers (epoch ms). With `fit`, `fromMs` starts just before the first activity or Clear in range (`requestedFromMs` keeps what was asked) |
 | `GET /api/history/map?at=` | The map at that moment: cells, effort, `archived` flag |
-| `GET /api/scenario`, `POST /api/scenario/start`, `POST /api/scenario/stop` | Scenario player (proxied to ingest). Start body: `{"mode":"KAFKA"\|"FILES","rate":5000,"durationSeconds":60}`, optional `"fixesPerSecond":24,"tags":24` (GPS, the defaults) and `"autoResetAtSeconds":30,"retainSpecies":[...],"stragglers":500`. Status includes `sentPerSecond` (5 s average), `inboxWaitingFiles`, `sentFixes` and `autoReset` |
+| `GET /api/scenario`, `POST /api/scenario/start`, `POST /api/scenario/stop` | Scenario player (proxied to ingest). Start body: `{"mode":"KAFKA"\|"FILES","rate":5000,"durationSeconds":60}`, optional `"fixesPerSecond":24,"tags":24` (GPS, the defaults) and `"autoResetAtSeconds":30,"retainSpecies":[...],"stragglers":500`. Status includes `sentPerSecond` (sightings, 5 s average), `inboxWaitingFiles`, `sentFixes`, `autoReset`, and `messages`: the run's `sent` and `processed` messages of every kind with `sentPerSecond`, `processedPerSecond`, `processingMs`, `backlogAtStart` and `caughtUp` (averages final once true) |
 | `GET /api/scenario/expected` | What the map must show once the run's data is processed (cells, effort, tracks), with `valid` |
 | `GET /api/scenario/species` | Species the simulator produces |
 | `GET /admin/healthcheck`, `/admin/metrics` | Dropwizard admin |
@@ -117,7 +117,7 @@ cd app
 mvn verify                            # everything: UI (npm ci, lint, typecheck, build), Java, unit tests, house rules
 tools/dev-local.sh up                 # a real 3-broker KRaft cluster from Maven jars, plus every service
                                       # UI on http://localhost:8081 and :8082
-tools/dev-local.sh test               # all six acceptance scenarios
+tools/dev-local.sh test               # all seven acceptance scenarios
 tools/dev-local.sh down
 
 # UI hot reload against a running view

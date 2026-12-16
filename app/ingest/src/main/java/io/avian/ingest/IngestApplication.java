@@ -42,7 +42,7 @@ public class IngestApplication extends Application<IngestConfiguration> {
     IngestStats stats = new IngestStats();
     FileIngester ingester = new FileIngester(cfg, stats);
     env.lifecycle().manage(ingester);
-    ScenarioRunner scenarios = new ScenarioRunner(cfg, ingester);
+    ScenarioRunner scenarios = new ScenarioRunner(cfg, ingester, stats::linesHandled);
     env.lifecycle().manage(scenarios);
     ResourceReporter reporter = new ResourceReporter(cfg.getKafka(), "ingest", cfg.getInstanceId());
     // start reporting only after the services above have created the topics
